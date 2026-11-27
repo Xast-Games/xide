@@ -7,18 +7,6 @@ import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
 
-trait UiThread:
-   def isCurrent: Boolean
-   def post(task: () => Unit): Unit
-
-object SwingThread extends UiThread:
-
-   override def isCurrent: Boolean = 
-      SwingUtilities.isEventDispatchThread
-
-   override def post(task: () => Unit): Unit = 
-      SwingUtilities.invokeLater(() => task())
-
 final class Runtime[Model, Msg, Effect](
    initial: (Model, List[Effect]),
    update: (Model, Msg) => (Model, List[Effect]),
@@ -93,3 +81,15 @@ final class Runtime[Model, Msg, Effect](
          body
       catch
          case NonFatal(e) => Log.error(message, e)
+
+trait UiThread:
+   def isCurrent: Boolean
+   def post(task: () => Unit): Unit
+
+object SwingThread extends UiThread:
+
+   override def isCurrent: Boolean = 
+      SwingUtilities.isEventDispatchThread
+
+   override def post(task: () => Unit): Unit = 
+      SwingUtilities.invokeLater(() => task())

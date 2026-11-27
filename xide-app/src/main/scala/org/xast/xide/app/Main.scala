@@ -27,7 +27,7 @@ object Main:
 
         val eventBus = new EventBus()
         val config = XideConfig.load(eventBus)
-        val app = new XideApp(workspace, PluginLoader.load(), eventBus)
+        val app = new XideApp(workspace, PluginLoader.load(), eventBus, config)
         val frame = new MainFrame(
             pm.getRegistry,
             eventBus,

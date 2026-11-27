@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.org.scala.lang.scala3.library)
     implementation(libs.org.scala.lang.modules.scala.swing)
     testImplementation(libs.junit.junit)
+    testImplementation(libs.munit)
     compileOnly(libs.org.projectlombok.lombok)
     annotationProcessor(libs.org.projectlombok.lombok)
     testCompileOnly(libs.org.projectlombok.lombok)
@@ -33,6 +34,10 @@ sourceSets {
         scala.setSrcDirs(listOf("src/main/scala", "src/main/java"))
         java.setSrcDirs(emptyList<String>())
     }
+}
+
+tasks.test {
+    systemProperty("java.awt.headless", "true")
 }
 
 description = "xide-ui"

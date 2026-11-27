@@ -4,9 +4,9 @@ import java.nio.file.{Files, Path}
 
 import scala.swing.{BorderPanel, Component}
 
-import org.xast.xide.core.editor.EditorError
+import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
-import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession, Intent}
+import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession}
 import org.xast.xide.ui.components.code_panel.neo_editor.{EditorAction, EditorComponent, EditorStatus}
 
 final class TextEditorSession private (
@@ -28,12 +28,14 @@ final class TextEditorSession private (
    override def dirty: Boolean = isDirty
 
    override def handle(intent: Intent): Either[EditorError, Unit] = intent match
-      case Intent.Save   => TextFile.write(file, editor.getContent, format).map(_ => setDirty(false))
-      case Intent.Undo   => Right(editor.dispatch(EditorAction.Undo))
-      case Intent.Redo   => Right(editor.dispatch(EditorAction.Redo))
-      case Intent.Copy   => Right(editor.dispatch(EditorAction.Copy))
-      case Intent.Paste  => Right(editor.dispatch(EditorAction.RequestPaste))
-      case Intent.Delete => Right(editor.dispatch(EditorAction.Delete))
+      case Intent.Save      => TextFile.write(file, editor.getContent, format).map(_ => setDirty(false))
+      case Intent.Undo      => Right(editor.dispatch(EditorAction.Undo))
+      case Intent.Redo      => Right(editor.dispatch(EditorAction.Redo))
+      case Intent.Cut       => Right(editor.dispatch(EditorAction.Cut))
+      case Intent.Copy      => Right(editor.dispatch(EditorAction.Copy))
+      case Intent.Paste     => Right(editor.dispatch(EditorAction.RequestPaste))
+      case Intent.Delete    => Right(editor.dispatch(EditorAction.Delete))
+      case Intent.SelectAll => Right(editor.dispatch(EditorAction.SelectAll))
 
    override def close(): Unit =
       editor.dispose()

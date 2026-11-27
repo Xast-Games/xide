@@ -5,7 +5,7 @@ import java.nio.file.Path
 import scala.util.Random
 
 import org.xast.xide.core.Workspace
-import org.xast.xide.core.editor.EditorError
+import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.workspace.RecentWorkspaces
 
 class AppLogicTest extends munit.FunSuite:
@@ -36,7 +36,7 @@ class AppLogicTest extends munit.FunSuite:
       model.tabOf(file).get
 
    private def save(tab: Tab): AppEffect =
-      AppEffect.SaveSession(tab.id)
+      AppEffect.HandleIntent(tab.id, Intent.Save)
 
    private def ask(tab: Tab): AppEffect =
       AppEffect.AskUnsaved(tab.id, tab.file)
@@ -98,7 +98,7 @@ class AppLogicTest extends munit.FunSuite:
       assertEquals(model.workspace, Workspace.NewFile(a))
       assertEquals(model.recent, RecentWorkspaces.empty)
 
-      val (saved, effects) = run(model, AppEvent.SaveFinished(tab(model, a).id, Right(())))
+      val (saved, effects) = run(model, AppEvent.IntentFinished(tab(model, a).id, Intent.Save, Right(())))
       assert(!tab(saved, a).dirty)
       assertEquals(saved.workspace, Workspace.ExistingFile(a))
       assertEquals(effects, List(AppEffect.SaveRecent(RecentWorkspaces(Vector(Workspace.ExistingFile(a))))))
@@ -158,7 +158,7 @@ class AppLogicTest extends munit.FunSuite:
       assertEquals(saving.tabs, model.tabs)
       assertEquals(effects, List(ask(tab(model, a)), save(tab(model, a))))
 
-      val (closed, last) = run(saving, AppEvent.SaveFinished(id, Right(())))
+      val (closed, last) = run(saving, AppEvent.IntentFinished(id, Intent.Save, Right(())))
       assertEquals(closed.tabs, Vector.empty)
       assertEquals(last, List(dispose(tab(model, a))))
 
@@ -169,7 +169,7 @@ class AppLogicTest extends munit.FunSuite:
          model,
          AppEvent.CloseTab(id),
          AppEvent.UnsavedAnswered(id, Answer.Save),
-         AppEvent.SaveFinished(id, Left(error)),
+         AppEvent.IntentFinished(id, Intent.Save, Left(error)),
       )
       assertEquals(next, model)
       assertEquals(effects.last, AppEffect.ReportError("Cannot save `/work/a.rs`: no space"))
@@ -182,9 +182,27 @@ class AppLogicTest extends munit.FunSuite:
 
    test("save touches the active tab, save all the dirty ones"):
       val model = dirty(opened(a, b), a)
-      assertEquals(run(model, AppEvent.Save)._2, List(save(tab(model, b))))
+      assertEquals(run(model, AppEvent.IntentRequested(Intent.Save))._2, List(save(tab(model, b))))
       assertEquals(run(model, AppEvent.SaveAll)._2, List(save(tab(model, a))))
-      assertEquals(run(blank, AppEvent.Save)._2, Nil)
+      assertEquals(run(blank, AppEvent.IntentRequested(Intent.Save))._2, Nil)
+
+   test("intents go to the active tab, save goes the save way"):
+      val model = opened(a, b)
+      assertEquals(
+         run(model, AppEvent.IntentRequested(Intent.Undo))._2,
+         List(AppEffect.HandleIntent(tab(model, b).id, Intent.Undo)),
+      )
+      assertEquals(run(model, AppEvent.IntentRequested(Intent.Save))._2, List(save(tab(model, b))))
+      assertEquals(run(blank, AppEvent.IntentRequested(Intent.Copy))._2, Nil)
+
+   test("a failed editor action is reported, a finished one changes nothing"):
+      val model = dirty(opened(a), a)
+      val id = tab(model, a).id
+      assertEquals(
+         run(model, AppEvent.IntentFinished(id, Intent.Paste, Left(error))),
+         (model, List(AppEffect.ReportError("Cannot do Paste in `/work/a.rs`: no space"))),
+      )
+      assertEquals(run(model, AppEvent.IntentFinished(id, Intent.Paste, Right(()))), Effectful.pure(model))
 
    test("quit without changes"):
       val model = opened(a, b)
@@ -206,7 +224,7 @@ class AppLogicTest extends munit.FunSuite:
       val (third, saveC) = run(second, AppEvent.UnsavedAnswered(tc.id, Answer.Save))
       assertEquals(saveC, List(save(tc)))
 
-      val (_, exit) = run(third, AppEvent.SaveFinished(tc.id, Right(())))
+      val (_, exit) = run(third, AppEvent.IntentFinished(tc.id, Intent.Save, Right(())))
       assertEquals(exit, List(dispose(ta), dispose(tb), dispose(tc), AppEffect.Exit))
 
    test("cancelled or failed quit keeps everything"):
@@ -225,7 +243,7 @@ class AppLogicTest extends munit.FunSuite:
          model,
          AppEvent.QuitRequested,
          AppEvent.UnsavedAnswered(id, Answer.Save),
-         AppEvent.SaveFinished(id, Left(error)),
+         AppEvent.IntentFinished(id, Intent.Save, Left(error)),
       )
       assertEquals(failed.closing, None)
       assert(!effects.contains(AppEffect.Exit))
@@ -291,7 +309,7 @@ class AppLogicTest extends munit.FunSuite:
             case 4 => AppEvent.DirtyChanged(anyTab(), random.nextBoolean())
             case 5 => AppEvent.CloseTab(anyTab())
             case 6 => AppEvent.UnsavedAnswered(model.closing.flatMap(_.current).getOrElse(anyTab()), Answer.values(random.nextInt(3)))
-            case 7 => AppEvent.SaveFinished(anyTab(), result())
+            case 7 => AppEvent.IntentFinished(anyTab(), Intent.values(random.nextInt(Intent.values.length)), result())
             case 8 => AppEvent.TabSelected(anyTab())
             case _ => if random.nextInt(5) == 0 then AppEvent.QuitRequested else AppEvent.SaveAll
 

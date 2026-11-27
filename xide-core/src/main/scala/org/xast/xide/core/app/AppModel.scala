@@ -5,22 +5,6 @@ import java.nio.file.Path
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.workspace.RecentWorkspaces
 
-final case class TabId(value: Long)
-
-final case class Tab(
-   id: TabId,
-   file: Path,
-   dirty: Boolean,
-)
-
-enum Closing:
-   case One(tab: TabId)
-   case Quit(left: List[TabId])
-
-   def current: Option[TabId] = this match
-      case One(tab)   => Some(tab)
-      case Quit(left) => left.headOption
-
 final case class AppModel(
    workspace: Workspace,
    recent: RecentWorkspaces,
@@ -66,3 +50,19 @@ final case class AppModel(
             active
 
       copy(tabs = left, active = newActive)
+
+final case class Tab(
+   id: TabId,
+   file: Path,
+   dirty: Boolean,
+)
+
+final case class TabId(value: Long)
+
+enum Closing:
+   case One(tab: TabId)
+   case Quit(left: List[TabId])
+
+   def current: Option[TabId] = this match
+      case One(tab)   => Some(tab)
+      case Quit(left) => left.headOption

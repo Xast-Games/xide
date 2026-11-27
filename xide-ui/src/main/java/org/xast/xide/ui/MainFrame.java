@@ -177,10 +177,10 @@ public class MainFrame implements UIContext {
         frame.setLayout(new BorderLayout());
 
         // Menu bar
-        menuBar.addMenu("File", shell.fileMenu());
-        menuBar.addMenu("Edit", new MenuItem[] {});
+        menuBar.add(shell.fileMenu());
+        menuBar.add(shell.editMenu());
         menuBar.addMenu("View", new MenuItem[] {});
-        menuBar.addMenu("Plugins", new MenuItem[] {});
+        menuBar.add(shell.pluginsMenu());
         menuBar.addMenu("Help", new MenuItem[] {});
         menuBar.add(Box.createGlue());
 

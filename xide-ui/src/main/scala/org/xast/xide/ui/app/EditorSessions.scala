@@ -10,7 +10,10 @@ import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
 import org.xast.xide.plugin.{EditorHost, EditorProvider, EditorProviders, EditorSession}
 
-final class EditorSessions(providers: List[EditorProvider], fallback: EditorProvider):
+final class EditorSessions(
+   providers: List[EditorProvider],
+   fallback: EditorProvider,
+):
 
    private val sessions: mutable.Map[TabId, EditorSession] = mutable.Map.empty
 

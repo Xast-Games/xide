@@ -1,68 +1,49 @@
 package org.xast.xide.ui.app
 
-import java.io.File
-import java.nio.file.Files
-import java.util.Optional
-import javax.swing.JFrame
+import javax.swing.JMenu
 
-import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.AppEvent
+import org.xast.xide.core.utils.discard
 import org.xast.xide.core.workspace.RecentWorkspaces
-import org.xast.xide.ui.components.menu.{Menu, MenuItem, SeparatorItem, SingleItem}
-import org.xast.xide.ui.utils.FileChooser
-import org.xast.xide.ui.utils.FileChooser.FileChooserMode
+import org.xast.xide.ui.keymap.Keymap
 
-final class FileMenu(dispatch: AppEvent => Unit, frame: () => Option[JFrame]):
+final class FileMenu(commands: AppCommands, keymap: Keymap, dispatch: AppEvent => Unit):
 
-   private val recentMenu: Menu = new Menu("Open recent...", Array.empty[MenuItem])
+   private val recentMenu: JMenu = CommandMenus.menu("Open recent")
 
-   val items: Array[MenuItem] = Array(
-      item("New file...", Some("control N"))(choose(FileChooserMode.FILES, save = true)(fileChosen)),
-      new SeparatorItem(),
-      item("Open file", Some("control O"))(choose(FileChooserMode.FILES, save = false)(fileChosen)),
-      item("Open folder", Some("control shift O"))(choose(FileChooserMode.DIRS, save = false)(folderChosen)),
-      recentMenu,
-      new SeparatorItem(),
-      item("Save", Some("control S"))(dispatch(AppEvent.Save)),
-      item("Save all", Some("control shift S"))(dispatch(AppEvent.SaveAll)),
-      new SeparatorItem(),
-      item("Exit", Some("control Q"))(dispatch(AppEvent.QuitRequested)),
-   )
+   val menu: JMenu = CommandMenus.menu("File")
+
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.newFile))))
+   menu.addSeparator()
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.openFile))))
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.openFolder))))
+   discard(menu.add(recentMenu))
+   menu.addSeparator()
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.save))))
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.saveAll))))
+   menu.addSeparator()
+   discard(menu.add(CommandMenus.item(keymap.bound(commands.exit))))
 
    def showRecent(recent: RecentWorkspaces): Unit =
+      recentMenu.removeAll()
+
       val workspaces = recent.items.flatMap(ws => ws.path.map(ws -> _))
 
-      val entries = workspaces.zipWithIndex.map { case ((ws, path), index) =>
-         item(path.toString, Option.when(index == 0)("control shift R"))(open(ws))
+      workspaces.zipWithIndex.foreach { case ((workspace, path), index) =>
+         val item =
+            if index == 0 then CommandMenus.plainItem(path.toString)(Keymap.run(commands.openLatest))
+            else CommandMenus.plainItem(path.toString)(commands.open(workspace))
+
+         if index == 0 then
+            keymap.bound(commands.openLatest).keys.foreach(CommandMenus.showKeys(item, _))
+
+         discard(recentMenu.add(item))
       }
 
-      val clear =
-         if entries.isEmpty then Vector.empty
-         else Vector(new SeparatorItem(), item("Clear recent workspaces...", None)(dispatch(AppEvent.RecentCleared)))
-
-      recentMenu.setItems((entries ++ clear).toArray)
-
-   private def open(workspace: Workspace): Unit = workspace match
-      case Workspace.Directory(dir)     => dispatch(AppEvent.FolderChosen(dir))
-      case Workspace.ExistingFile(file) => dispatch(AppEvent.OpenFile(file))
-
-      case Workspace.Blank | Workspace.NewFile(_) | Workspace.Combined(_) => ()
-
-   private def fileChosen(file: File): AppEvent =
-      val path = Workspace.normalize(file.toPath)
-      AppEvent.FileChosen(path, Files.exists(path))
-
-   private def folderChosen(dir: File): AppEvent =
-      AppEvent.FolderChosen(Workspace.normalize(dir.toPath))
-
-   private def choose(mode: FileChooserMode, save: Boolean)(toMsg: File => AppEvent): Unit =
-      val chooser = new FileChooser(mode)
-      val owner = frame().orNull
-
-      if save then
-         chooser.save(owner, file => dispatch(toMsg(file)))
+      if workspaces.isEmpty then
+         val empty = CommandMenus.plainItem("No recent workspaces")(())
+         empty.setEnabled(false)
+         discard(recentMenu.add(empty))
       else
-         chooser.open(owner, file => dispatch(toMsg(file)))
-
-   private def item(label: String, keys: Option[String])(action: => Unit): MenuItem =
-      new SingleItem(label, Optional.ofNullable(keys.orNull), () => action)
+         recentMenu.addSeparator()
+         discard(recentMenu.add(CommandMenus.plainItem("Clear recent workspaces")(dispatch(AppEvent.RecentCleared))))

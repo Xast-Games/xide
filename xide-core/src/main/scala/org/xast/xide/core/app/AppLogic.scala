@@ -4,7 +4,7 @@ import java.nio.file.Path
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.AppEvent.*
-import org.xast.xide.core.editor.EditorError
+import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.utils.*
 import org.xast.xide.core.workspace.RecentWorkspaces
 
@@ -37,8 +37,8 @@ object AppLogic:
       case AppEffect.OpenSession(id, _) => 
          Some(SessionOpenFailed(id, EditorError(cause.toString)))
 
-      case AppEffect.SaveSession(id) => 
-         Some(SaveFinished(id, Left(EditorError(cause.toString))))
+      case AppEffect.HandleIntent(id, intent) => 
+         Some(IntentFinished(id, intent, Left(EditorError(cause.toString))))
 
       case AppEffect.AskUnsaved(tab, _) => 
          Some(UnsavedAnswered(tab, Answer.Cancel))
@@ -121,13 +121,13 @@ object AppLogic:
             case None =>
                Effectful.pure(model)
 
-      case Save =>
-         (model, model.activeTab.map(saveTab).toList)
-
       case SaveAll =>
          (model, model.tabs.filter(_.dirty).map(saveTab).toList)
 
-      case SaveFinished(id, Left(error)) =>
+      case IntentRequested(intent) =>
+         (model, model.activeTab.map(tab => AppEffect.HandleIntent(tab.id, intent)).toList)
+
+      case IntentFinished(id, Intent.Save, Left(error)) =>
          model.tab(id) match
             case Some(tab) =>
                (
@@ -138,7 +138,7 @@ object AppLogic:
             case None =>
                Effectful.pure(model)
 
-      case SaveFinished(id, Right(_)) =>
+      case IntentFinished(id, Intent.Save, Right(_)) =>
          model.tab(id) match
             case Some(tab) =>
                val newModel = model
@@ -153,6 +153,17 @@ object AppLogic:
 
             case None =>
                Effectful.pure(model)
+
+      case IntentFinished(id, intent, Left(error)) =>
+         model.tab(id) match
+            case Some(tab) =>
+               (model, List(AppEffect.ReportError(s"Cannot do $intent in `${tab.file}`: ${error.message}")))
+
+            case None =>
+               Effectful.pure(model)
+
+      case IntentFinished(_, _, Right(_)) =>
+         Effectful.pure(model)
 
       case QuitRequested =>
          if model.closing.isDefined then
@@ -211,7 +222,7 @@ object AppLogic:
       model.mapRecent(_.add(workspace))
 
    private def saveTab(tab: Tab): AppEffect =
-      AppEffect.SaveSession(tab.id)
+      AppEffect.HandleIntent(tab.id, Intent.Save)
 
    private def isClosing(id: TabId)(model: AppModel): Boolean =
       model.closing.flatMap(_.current).contains(id)

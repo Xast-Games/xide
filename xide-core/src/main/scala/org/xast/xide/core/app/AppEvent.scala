@@ -2,12 +2,7 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
-import org.xast.xide.core.editor.EditorError
-
-enum Answer:
-   case Save
-   case Discard
-   case Cancel
+import org.xast.xide.core.editor.{EditorError, Intent}
 
 enum AppEvent:
    case FileChosen(file: Path, exists: Boolean)
@@ -23,8 +18,13 @@ enum AppEvent:
    case CloseTab(id: TabId)
    case UnsavedAnswered(id: TabId, answer: Answer)
 
-   case Save
    case SaveAll
-   case SaveFinished(id: TabId, result: Either[EditorError, Unit])
+   case IntentRequested(intent: Intent)
+   case IntentFinished(id: TabId, intent: Intent, result: Either[EditorError, Unit])
 
    case QuitRequested
+
+enum Answer:
+   case Save
+   case Discard
+   case Cancel

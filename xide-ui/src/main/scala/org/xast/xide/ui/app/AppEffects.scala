@@ -10,7 +10,7 @@ import org.xast.xide.core.app.{AppEffect, AppEvent, Answer}
 import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.workspace.RecentWorkspacesStore
-import org.xast.xide.plugin.{EditorHost, Intent}
+import org.xast.xide.plugin.EditorHost
 
 final class AppEffects(
    sessions: EditorSessions,
@@ -28,13 +28,13 @@ final class AppEffects(
             case Right(_)    => dispatch(AppEvent.SessionOpened(id, onDisk))
             case Left(error) => dispatch(AppEvent.SessionOpenFailed(id, error))
 
-      case AppEffect.SaveSession(id) =>
+      case AppEffect.HandleIntent(id, intent) =>
          val result = sessions
             .get(id)
             .toRight(EditorError("the editor is closed"))
-            .flatMap(_.handle(Intent.Save))
+            .flatMap(_.handle(intent))
 
-         dispatch(AppEvent.SaveFinished(id, result))
+         dispatch(AppEvent.IntentFinished(id, intent, result))
 
       case AppEffect.DisposeSession(id) =>
          sessions.close(id)

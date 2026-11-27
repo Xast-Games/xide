@@ -37,7 +37,7 @@ class AppRuntimeTest extends munit.FunSuite:
             effects += effect
             effect match
                case AppEffect.OpenSession(id, _)  => dispatch(AppEvent.SessionOpened(id, onDisk = true))
-               case AppEffect.SaveSession(id)     => dispatch(AppEvent.SaveFinished(id, Right(())))
+               case AppEffect.HandleIntent(id, intent) => dispatch(AppEvent.IntentFinished(id, intent, Right(())))
                case AppEffect.AskUnsaved(tab, _)  => dispatch(AppEvent.UnsavedAnswered(tab, Answer.Save))
                case _                             => ()
       )
