@@ -1,0 +1,30 @@
+package org.xast.xide.core.app
+
+import java.nio.file.Path
+
+import org.xast.xide.core.editor.EditorError
+
+enum Answer:
+   case Save
+   case Discard
+   case Cancel
+
+enum AppEvent:
+   case FileChosen(file: Path, exists: Boolean)
+   case FolderChosen(dir: Path)
+   case RecentCleared
+
+   case OpenFile(file: Path)
+   case SessionOpened(id: TabId, onDisk: Boolean)
+   case SessionOpenFailed(id: TabId, error: EditorError)
+   case DirtyChanged(id: TabId, dirty: Boolean)
+
+   case TabSelected(id: TabId)
+   case CloseTab(id: TabId)
+   case UnsavedAnswered(id: TabId, answer: Answer)
+
+   case Save
+   case SaveAll
+   case SaveFinished(id: TabId, result: Either[EditorError, Unit])
+
+   case QuitRequested

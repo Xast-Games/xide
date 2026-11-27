@@ -16,10 +16,6 @@ repositories {
     }
 
     maven {
-        url = uri("https://www.jogamp.org/deployment/maven")
-    }
-
-    maven {
         url = uri("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies")
     }
 }
@@ -47,6 +43,6 @@ tasks.withType<org.gradle.api.tasks.scala.ScalaCompile>().configureEach {
         "-Wunused:all",
         "-Wnonunit-statement",
         "-Wvalue-discard",
-        "-Wconf:id=E175:e,id=E176:e",
+        "-Wconf:id=E029:e,id=E175:e,id=E176:e",
     )
 }

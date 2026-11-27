@@ -2,8 +2,6 @@
 # https://docs.gradle.org/current/userguide/version_catalogs.html#sec::toml-dependencies-format
 
 [versions]
-com-fifesoft-autocomplete = "3.3.3"
-com-fifesoft-rsyntaxtextarea = "3.6.2"
 com-formdev-flatlaf = "3.7"
 com-formdev-flatlaf-extras = "3.7"
 com-formdev-flatlaf-intellij-themes = "3.7"
@@ -12,16 +10,13 @@ junit-junit = "4.13.2"
 org-jetbrains-jediterm-jediterm-core = "3.61"
 org-jetbrains-jediterm-jediterm-ui = "3.61"
 org-jetbrains-pty4j-pty4j = "0.13.12"
-org-jogamp-gluegen-gluegen-rt = "2.5.0"
-org-jogamp-jogl-jogl-all = "2.5.0"
 org-projectlombok-lombok = "1.18.42"
 jtreesitter = "0.26.1"
+munit = "1.1.1"
 org-scala-lang-scala3-library = "3.7.1"
 org-scala-lang-modules-scala-swing = "3.0.0"
 
 [libraries]
-com-fifesoft-autocomplete = { module = "com.fifesoft:autocomplete", version.ref = "com-fifesoft-autocomplete" }
-com-fifesoft-rsyntaxtextarea = { module = "com.fifesoft:rsyntaxtextarea", version.ref = "com-fifesoft-rsyntaxtextarea" }
 com-formdev-flatlaf = { module = "com.formdev:flatlaf", version.ref = "com-formdev-flatlaf" }
 com-formdev-flatlaf-extras = { module = "com.formdev:flatlaf-extras", version.ref = "com-formdev-flatlaf-extras" }
 com-formdev-flatlaf-intellij-themes = { module = "com.formdev:flatlaf-intellij-themes", version.ref = "com-formdev-flatlaf-intellij-themes" }
@@ -30,9 +25,8 @@ junit-junit = { module = "junit:junit", version.ref = "junit-junit" }
 org-jetbrains-jediterm-jediterm-core = { module = "org.jetbrains.jediterm:jediterm-core", version.ref = "org-jetbrains-jediterm-jediterm-core" }
 org-jetbrains-jediterm-jediterm-ui = { module = "org.jetbrains.jediterm:jediterm-ui", version.ref = "org-jetbrains-jediterm-jediterm-ui" }
 org-jetbrains-pty4j-pty4j = { module = "org.jetbrains.pty4j:pty4j", version.ref = "org-jetbrains-pty4j-pty4j" }
-org-jogamp-gluegen-gluegen-rt = { module = "org.jogamp.gluegen:gluegen-rt", version.ref = "org-jogamp-gluegen-gluegen-rt" }
-org-jogamp-jogl-jogl-all = { module = "org.jogamp.jogl:jogl-all", version.ref = "org-jogamp-jogl-jogl-all" }
 org-projectlombok-lombok = { module = "org.projectlombok:lombok", version.ref = "org-projectlombok-lombok" }
 jtreesitter = { module = "io.github.tree-sitter:jtreesitter", version.ref = "jtreesitter" }
 org-scala-lang-scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "org-scala-lang-scala3-library" }
 org-scala-lang-modules-scala-swing = { module = "org.scala-lang.modules:scala-swing_3", version.ref = "org-scala-lang-modules-scala-swing" }
+munit = { module = "org.scalameta:munit_3", version.ref = "munit" }

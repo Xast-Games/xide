@@ -17,6 +17,7 @@ import org.xast.xide.core.config.ConfigValue.StringArrayValue;
 import org.xast.xide.core.config.ConfigValue.StringValue;
 import org.xast.xide.core.event.EventBus;
 import org.xast.xide.core.log.Log;
+import org.xast.xide.core.utils.XideDirs;
 
 import com.moandjiezana.toml.Toml;
 import com.moandjiezana.toml.TomlWriter;
@@ -43,37 +44,34 @@ public class XideConfig {
     }
 
     public static XideConfig load(EventBus eventBus) {
-        Path path = getConfigPath();
-        File configFile = path.toFile();
-        XideConfig currentConfig;
+        return load(eventBus, getConfigPath());
+    }
 
-        if (configFile.exists() && configFile.isFile()) {
+    static XideConfig load(EventBus eventBus, Path path) {
+        if (Files.exists(path)) {
             try {
-                return XideConfig.fromToml(eventBus, new Toml().read(configFile));
-            } catch (IllegalStateException e) {
-                Log.error("Current config is not a valid TOML: " + e.getMessage());
-                currentConfig = XideConfig.fromToml(eventBus, new Toml());
+                return XideConfig.fromToml(eventBus, new Toml().read(path.toFile()));
+            } catch (RuntimeException e) {
+                Log.error("Cannot read config `" + path + "`, using an empty one", e);
+                return XideConfig.empty(eventBus);
             }
-        } else {
-            Log.warn("Current config doesn't exist. Creating empty one...");
-            currentConfig = XideConfig.fromToml(eventBus, new Toml());
         }
+
+        Log.warn("Current config doesn't exist. Creating empty one...");
+        XideConfig config = XideConfig.empty(eventBus);
 
         try {
             Files.createDirectories(path.getParent());
-            Files.createFile(path);
+            new TomlWriter().write(XideConfigDto.fromSolid(config), path.toFile());
         } catch (IOException e) {
-            Log.warn("Failed to create config file: " + e.getMessage());
+            Log.error("Failed to create config file: " + e.getMessage());
         }
 
-        try {
-            TomlWriter writer = new TomlWriter();
-            writer.write(XideConfigDto.fromSolid(currentConfig), configFile);
-        } catch (IOException e) {
-            Log.error("Failed to save config file: " + e.getMessage());
-        }
+        return config;
+    }
 
-        return currentConfig;
+    private static XideConfig empty(EventBus eventBus) {
+        return new XideConfig(eventBus, new HashMap<>());
     }
 
     public void save() {
@@ -233,25 +231,7 @@ public class XideConfig {
     }
 
     private static Path getConfigPath() {
-        String os = System.getProperty("os.name").toLowerCase();
-        String home = System.getProperty("user.home");
-
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
-            return Path.of(appData != null ? appData : home, CONFIG_FOLDER, CONFIG_NAME);
-        }
-
-        if (os.contains("mac")) {
-            return Path.of(home, "Library", "Application Support", CONFIG_FOLDER, CONFIG_NAME);
-        }
-
-        // Linux / BSD / others → XDG
-        String xdg = System.getenv("XDG_CONFIG_HOME");
-        if (xdg != null && !xdg.isBlank()) {
-            return Path.of(xdg, CONFIG_FOLDER, CONFIG_NAME);
-        }
-
-        return Path.of(home, ".config", CONFIG_FOLDER, CONFIG_NAME);
+        return XideDirs.config().resolve(CONFIG_NAME);
     }
 
     @AllArgsConstructor
@@ -260,6 +240,10 @@ public class XideConfig {
         private Map<String, Map<String, ConfigFieldDto>> config = new HashMap<>(); 
 
         public XideConfig toSolid(EventBus eventBus) {
+            if (config == null) {
+                return XideConfig.empty(eventBus);
+            }
+
             var fields = config
                 .entrySet()
                 .stream()

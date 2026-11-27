@@ -4,6 +4,7 @@ import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javax.swing.BorderFactory;
@@ -17,6 +18,7 @@ import org.xast.xide.core.plugin.ui.SideBarView;
 import org.xast.xide.folder_tree_plugin.model.FileNode;
 import org.xast.xide.folder_tree_plugin.model.FolderTreeModel;
 import org.xast.xide.ui.components.CenteredLabel;
+import scala.jdk.javaapi.OptionConverters;
 
 public class FolderTreeView extends SideBarView {
     private Optional<FolderTreeModel> model = Optional.empty();
@@ -26,7 +28,7 @@ public class FolderTreeView extends SideBarView {
         setLayout(new GridLayout());
 
         JComponent currentView;
-        Optional<File> fileNode = workspace.getDirectory();     
+        Optional<File> fileNode = OptionConverters.toJava(workspace.directory()).map(Path::toFile);     
 
         if (fileNode.isPresent()) {
             model = Optional.of(new FolderTreeModel(fileNode.get()));

@@ -4,10 +4,8 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.Optional;
-import java.util.stream.Stream;
 
 import javax.swing.*;
 
@@ -18,24 +16,20 @@ import org.xast.xide.core.event.*;
 import org.xast.xide.core.plugin.ui.SideBarContext;
 import org.xast.xide.core.plugin.ui.UIContext;
 import org.xast.xide.core.utils.LucideIcon;
-import org.xast.xide.core.utils.RecentWorkspaces;
+import org.xast.xide.ui.app.AppShell;
 import org.xast.xide.ui.components.bottom.BottomPanel;
-import org.xast.xide.ui.components.code_panel.CodePanel;
 import org.xast.xide.ui.components.menu.*;
 import org.xast.xide.ui.components.side.*;
 import org.xast.xide.ui.utils.*;
-import org.xast.xide.ui.utils.FileChooser.FileChooserMode;
 
 import com.formdev.flatlaf.intellijthemes.materialthemeuilite.FlatMTGitHubDarkIJTheme;
 
 import lombok.Getter;
 
-public class MainFrame implements UIContext, EventHandler {
+public class MainFrame implements UIContext {
     private JFrame frame;
 
     // Top-level panels
-    @Getter
-    private CodePanel codePanel;
     @Getter
     private SideBar sideBar;
     @Getter
@@ -44,47 +38,40 @@ public class MainFrame implements UIContext, EventHandler {
     private BottomPanel bottomPanel;
     @Getter
     private MenuBar menuBar;
-    @Getter
-    private Menu openRecentMenu;
 
     // Services
     private PluginRegistry pluginRegistry;
-    private Workspace workspace;
     private EventBus eventBus;
     private XideConfig config;
-    private RecentWorkspaces recentWorkspaces;
+    private AppShell shell;
 
-    static {
+    public static void setupLookAndFeel() {
         JFrame.setDefaultLookAndFeelDecorated(true);
         JDialog.setDefaultLookAndFeelDecorated(true);
 
         FlatMTGitHubDarkIJTheme.setup();
+        setupStyle();
     }
 
     public MainFrame(
-        Workspace workspace,
         PluginRegistry pluginRegistry,
         EventBus eventBus,
-        XideConfig config
+        XideConfig config,
+        AppShell shell
     ) {
-        this.workspace = workspace;
         this.pluginRegistry = pluginRegistry;
         this.eventBus = eventBus;
-        this.recentWorkspaces = new RecentWorkspaces(eventBus);
-
-        setupStyle();
+        this.config = config;
+        this.shell = shell;
 
         frame = new JFrame();
-        codePanel = new CodePanel(eventBus, pluginRegistry);
+        shell.attach(frame);
         sideBar = new SideBar();
         bottomPanel = new BottomPanel(eventBus);
         menuBar = new MenuBar(frame);
         toolBar = new ToolBar(eventBus);
-        openRecentMenu = new Menu("Open recent...", new MenuItem[] {});
 
-        updateRecentItems();
         setupLayout();
-        setupEventListeners(eventBus);
     }
     
     public void loadPlugins() {
@@ -124,7 +111,7 @@ public class MainFrame implements UIContext, EventHandler {
 
     @Override
     public Workspace currentWorkspace() {
-        return workspace;
+        return shell.workspace();
     }
 
     @Override
@@ -142,7 +129,7 @@ public class MainFrame implements UIContext, EventHandler {
         return config;
     }
 
-    private void setupStyle() {
+    private static void setupStyle() {
         XideStyle style = XideStyle.getCurrent();
 
         // Title bar
@@ -177,14 +164,20 @@ public class MainFrame implements UIContext, EventHandler {
         XideStyle style = XideStyle.getCurrent();
         
         // Main frame properties
-        frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        frame.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                shell.quit();
+            }
+        });
         frame.setSize(style.windowSize().width, style.windowSize().height);
         frame.setLocationRelativeTo(null);
         frame.setIconImage(style.favicon().getImage());
         frame.setLayout(new BorderLayout());
 
         // Menu bar
-        menuBar.addMenu("File", fileMenu());
+        menuBar.addMenu("File", shell.fileMenu());
         menuBar.addMenu("Edit", new MenuItem[] {});
         menuBar.addMenu("View", new MenuItem[] {});
         menuBar.addMenu("Plugins", new MenuItem[] {});
@@ -206,7 +199,7 @@ public class MainFrame implements UIContext, EventHandler {
         }));
 
         // Split panes
-        JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, codePanel, bottomPanel) {{
+        JSplitPane verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, shell.editorArea(), bottomPanel) {{
             setResizeWeight(0.2);
             setContinuousLayout(false);
         }};
@@ -234,102 +227,5 @@ public class MainFrame implements UIContext, EventHandler {
         Color borderColor = XideStyle.getCurrent().shiftAccent(-0.25f);
         menuBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor));
         verticalSplit.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderColor));
-    }
-
-    public void setupEventListeners(EventBus eventBus) {
-        eventBus.subscribe(WorkspaceChangedEvent.class, e -> {
-            updateRecentItems();
-        });
-    }
-
-    private MenuItem[] fileMenu() {
-        return new MenuItem[] {
-            new SingleItem("New file...", Optional.of("control N"), () -> {
-                FileChooser fileChooser = new FileChooser(FileChooserMode.FILES);
-                fileChooser.save(frame, file -> {
-                    workspace = workspace.withFile(file);
-                    eventBus.publish(new WorkspaceChangedEvent(workspace));
-                    eventBus.publish(new FileOpenRequestedEvent(file));
-                });
-            }),
-
-            new SeparatorItem(),
-
-            new SingleItem("Open file", Optional.of("control O"), () -> {
-                FileChooser fileChooser = new FileChooser(FileChooserMode.FILES);
-                fileChooser.open(frame, file -> {
-                    workspace = workspace.withFile(file);
-                    eventBus.publish(new WorkspaceChangedEvent(workspace));
-                    eventBus.publish(new FileOpenRequestedEvent(file));
-                });
-            }),
-
-            new SingleItem("Open folder", Optional.of("control shift O"), () -> {
-                FileChooser fileChooser = new FileChooser(FileChooserMode.DIRS);
-                fileChooser.open(frame, file -> {
-                    workspace = new Workspace.Directory(file);
-                    eventBus.publish(new WorkspaceChangedEvent(workspace));
-                });
-            }),
-
-            openRecentMenu,
-
-            new SeparatorItem(),
-
-            new SingleItem("Save", Optional.of("control S"), () -> {
-                codePanel.saveCurrentFile();
-            }),
-
-            new SingleItem("Save all", Optional.of("control shift S"), () -> {
-                codePanel.saveAllFiles();
-            }),
-
-            new SeparatorItem(),
-
-            new SingleItem("Exit", Optional.of("control Q"), () -> {
-                frame.dispatchEvent(new WindowEvent(frame, WindowEvent.WINDOW_CLOSING));
-            }),
-        };
-    }
-
-    private void updateRecentItems() {
-        var workspaces = recentWorkspaces.getWorkspaces();
-        var firstRecentItem = new AtomicBoolean(true);
-
-        openRecentMenu.setItems(
-            Stream.concat(
-                workspaces.stream()
-                    .map(ws -> ws.getPath().map(path -> new SingleItem(
-                        path.toString(),
-                        firstRecentItem.getAndSet(false)
-                            ? Optional.of("control shift R")
-                            : Optional.empty(),
-                        () -> {
-                            switch (ws) {
-                                case Workspace.ExistingFile f -> {
-                                    eventBus.publish(new FileOpenRequestedEvent(f.file()));
-                                }
-
-                                case Workspace.Directory _ -> {
-                                    eventBus.publish(new WorkspaceChangedEvent(ws));
-                                }
-                            
-                                default -> {}
-                            }
-                        }
-                    ))
-                ).flatMap(Optional::stream),
-
-                workspaces.isEmpty()
-                    ? Stream.empty()
-                    : Stream.of(
-                        new SeparatorItem(),
-                        new SingleItem("Clear recent workspaces...", Optional.empty(), () -> {
-                            recentWorkspaces.clearWorkspaces();
-                            updateRecentItems();
-                        })
-                    )
-            ).toArray(MenuItem[]::new)
-        );
     }
 }

@@ -11,11 +11,10 @@ plugins {
 
 dependencies {
     api(project(":xide-core"))
+    api(project(":xide-plugin-api"))
     api(libs.com.formdev.flatlaf)
     api(libs.com.formdev.flatlaf.extras)
     api(libs.com.formdev.flatlaf.intellij.themes)
-    api(libs.com.fifesoft.rsyntaxtextarea)
-    api(libs.com.fifesoft.autocomplete)
     api(libs.org.jetbrains.pty4j.pty4j)
     api(libs.org.jetbrains.jediterm.jediterm.ui)
     api(libs.org.jetbrains.jediterm.jediterm.core)
@@ -27,6 +26,13 @@ dependencies {
     testCompileOnly(libs.org.projectlombok.lombok)
     testAnnotationProcessor(libs.org.projectlombok.lombok)
     implementation(libs.jtreesitter)
+}
+
+sourceSets {
+    main {
+        scala.setSrcDirs(listOf("src/main/scala", "src/main/java"))
+        java.setSrcDirs(emptyList<String>())
+    }
 }
 
 description = "xide-ui"

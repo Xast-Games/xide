@@ -19,6 +19,8 @@ import org.xast.xide.core.plugin.bottom.BottomPanelView;
 import org.xast.xide.core.log.Log;
 import org.xast.xide.ui.utils.XideStyle;
 
+import scala.Option;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
@@ -26,8 +28,8 @@ import java.awt.event.ComponentEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.HashMap;
-import java.util.Optional;
 
 public class TerminalView extends BottomPanelView implements EventHandler {
     private JediTermWidget terminal;
@@ -99,9 +101,9 @@ public class TerminalView extends BottomPanelView implements EventHandler {
     @Override
     public void setupEventListeners(EventBus eventBus) {
         eventBus.subscribe(WorkspaceChangedEvent.class, e -> {
-            Optional<File> dir = e.workspace().getDirectory();
-            if (dir.isPresent()) {
-                setTerminalFolder(dir.get());
+            Option<Path> dir = e.workspace().directory();
+            if (dir.isDefined()) {
+                setTerminalFolder(dir.get().toFile());
             }
         });
     }

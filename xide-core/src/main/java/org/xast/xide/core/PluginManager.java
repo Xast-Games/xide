@@ -3,7 +3,6 @@ package org.xast.xide.core;
 import java.util.ServiceLoader;
 
 import org.xast.xide.core.plugin.bottom.BottomPanelPlugin;
-import org.xast.xide.core.plugin.file.FilePlugin;
 import org.xast.xide.core.plugin.tool.ToolPlugin;
 
 import lombok.Getter;
@@ -25,11 +24,6 @@ public class PluginManager {
         ServiceLoader<BottomPanelPlugin> bottomPlugins = ServiceLoader.load(BottomPanelPlugin.class);
         for (BottomPanelPlugin plugin : bottomPlugins) {
             registry.registerBottomPanelPlugin(plugin);
-        }
-
-        ServiceLoader<FilePlugin> filePlugins = ServiceLoader.load(FilePlugin.class);
-        for (FilePlugin plugin : filePlugins) {
-            registry.registerFilePlugin(plugin);
         }
     }
 }

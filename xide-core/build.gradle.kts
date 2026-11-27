@@ -13,12 +13,13 @@ dependencies {
     api(libs.com.moandjiezana.toml.toml4j)
     api(libs.com.formdev.flatlaf)
     api(libs.com.formdev.flatlaf.extras)
+    api(libs.org.scala.lang.scala3.library)
     testImplementation(libs.junit.junit)
+    testImplementation(libs.munit)
     compileOnly(libs.org.projectlombok.lombok)
     annotationProcessor(libs.org.projectlombok.lombok)
     testCompileOnly(libs.org.projectlombok.lombok)
     testAnnotationProcessor(libs.org.projectlombok.lombok)
-    implementation(libs.org.scala.lang.scala3.library)
 }
 
 // Joint compilation: scalac reads the Java sources too, so Java code here can use Scala classes

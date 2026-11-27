@@ -1,0 +1,250 @@
+package org.xast.xide.core.app
+
+import java.nio.file.Path
+
+import org.xast.xide.core.Workspace
+import org.xast.xide.core.app.AppEvent.*
+import org.xast.xide.core.editor.EditorError
+import org.xast.xide.core.utils.*
+import org.xast.xide.core.workspace.RecentWorkspaces
+
+object AppLogic:
+
+   def init(workspace: Workspace, recent: RecentWorkspaces): Effectful[AppModel] =
+      val initial = AppModel(workspace, recent)
+
+      val withFolder = workspace.directory.fold(initial)(dir =>
+         initial |> addRecent(Workspace.Directory(dir))
+      )
+
+      val (next, effects) = workspace.files.foldLeft(Effectful.pure(withFolder)) {
+         case ((model, effects), file) =>
+            val (opened, newEffects) = model |> openFile(file)
+            (opened, effects ++ newEffects)
+      }
+
+      (next, effects ++ followUps(initial, next))
+
+   def update(model: AppModel, msg: AppEvent): Effectful[AppModel] =
+      val (next, effects) = updateMsg(model, msg)
+
+      (next, effects ++ followUps(model, next))
+
+   def effectFailed(
+      effect: AppEffect, 
+      cause: Throwable,
+   ): Option[AppEvent] = effect match
+      case AppEffect.OpenSession(id, _) => 
+         Some(SessionOpenFailed(id, EditorError(cause.toString)))
+
+      case AppEffect.SaveSession(id) => 
+         Some(SaveFinished(id, Left(EditorError(cause.toString))))
+
+      case AppEffect.AskUnsaved(tab, _) => 
+         Some(UnsavedAnswered(tab, Answer.Cancel))
+
+      case AppEffect.DisposeSession(_) 
+         | AppEffect.SaveRecent(_) 
+         | AppEffect.ReportError(_) 
+         | AppEffect.Exit => None
+
+   private def updateMsg(model: AppModel, msg: AppEvent): Effectful[AppModel] = msg match
+      case FileChosen(file, exists) =>
+         model
+            |> (_.mapWorkspace(_.withFile(file, exists)))
+            |> openFile(file)
+
+      case FolderChosen(dir) =>
+         val newModel = model
+            |> (_.mapWorkspace(_ => Workspace.Directory(dir)))
+            |> addRecent(Workspace.Directory(dir))
+
+         Effectful.pure(newModel)
+
+      case RecentCleared =>
+         Effectful.pure(model.mapRecent(_ => RecentWorkspaces.empty))
+
+      case OpenFile(file) =>
+         model |> openFile(file)
+
+      case SessionOpened(id, onDisk) =>
+         model.pending.get(id) match
+            case Some(file) =>
+               val newModel = model
+                  |> addTab(id, file, dirty = !onDisk)
+                  |> when(_ => onDisk, addRecent(Workspace.ExistingFile(file)))
+
+               Effectful.pure(newModel)
+
+            case None if model.tab(id).isDefined =>
+               Effectful.pure(model)
+
+            case None =>
+               (model, List(AppEffect.DisposeSession(id)))
+
+      case SessionOpenFailed(id, error) =>
+         model.pending.get(id) match
+            case Some(file) =>
+               (
+                  model.mapPending(_ - id),
+                  List(AppEffect.ReportError(s"Cannot open `$file`: ${error.message}")),
+               )
+
+            case None =>
+               Effectful.pure(model)
+
+      case DirtyChanged(id, dirty) =>
+         Effectful.pure(model |> setDirty(id, dirty))
+
+      case TabSelected(id) =>
+         Effectful.pure(model |> select(id))
+
+      case CloseTab(id) =>
+         model.tab(id) match
+            case Some(tab) if model.closing.isEmpty && tab.dirty =>
+               model |> askAbout(tab, Closing.One(id))
+
+            case Some(_) if model.closing.isEmpty =>
+               Effectful.pure(model |> removeTab(id))
+
+            case _ =>
+               Effectful.pure(model)
+
+      case UnsavedAnswered(id, answer) =>
+         model.tab(id).filter(_ => model |> isClosing(id)) match
+            case Some(tab) =>
+               answer match
+                  case Answer.Save    => (model, List(saveTab(tab)))
+                  case Answer.Discard => model |> continueClosing(tab)
+                  case Answer.Cancel  => Effectful.pure(model |> stopClosing)
+
+            case None =>
+               Effectful.pure(model)
+
+      case Save =>
+         (model, model.activeTab.map(saveTab).toList)
+
+      case SaveAll =>
+         (model, model.tabs.filter(_.dirty).map(saveTab).toList)
+
+      case SaveFinished(id, Left(error)) =>
+         model.tab(id) match
+            case Some(tab) =>
+               (
+                  model |> when(isClosing(id), stopClosing),
+                  List(AppEffect.ReportError(s"Cannot save `${tab.file}`: ${error.message}")),
+               )
+
+            case None =>
+               Effectful.pure(model)
+
+      case SaveFinished(id, Right(_)) =>
+         model.tab(id) match
+            case Some(tab) =>
+               val newModel = model
+                  |> setDirty(id, dirty = false)
+                  |> (_.mapWorkspace(_.fileSaved(tab.file)))
+                  |> addRecent(Workspace.ExistingFile(tab.file))
+
+               if model |> isClosing(id) then
+                  newModel |> continueClosing(tab)
+               else
+                  Effectful.pure(newModel)
+
+            case None =>
+               Effectful.pure(model)
+
+      case QuitRequested =>
+         if model.closing.isDefined then
+            Effectful.pure(model)
+         else
+            model |> askNext(model.tabs.filter(_.dirty).map(_.id).toList)
+
+   private def followUps(prev: AppModel, next: AppModel): List[AppEffect] =
+      val closed = prev.tabs
+         .filterNot(tab => next.tab(tab.id).isDefined)
+         .map(tab => AppEffect.DisposeSession(tab.id))
+         .toList
+
+      val recent = Option.when(next.recent != prev.recent)(AppEffect.SaveRecent(next.recent))
+
+      closed ++ recent
+
+   private def openFile(file: Path)(model: AppModel): Effectful[AppModel] =
+      model.tabOf(file) match
+         case Some(tab) =>
+            val existing = Workspace.ExistingFile(file)
+            val newModel = model
+               |> select(tab.id)
+               |> when(_.recent.items.contains(existing), addRecent(existing))
+
+            Effectful.pure(newModel)
+
+         case None if model.pending.values.exists(_ == file) =>
+            Effectful.pure(model)
+
+         case None =>
+            val id = TabId(model.nextId)
+            val newModel = model.copy(
+               pending = model.pending + (id -> file),
+               nextId  = model.nextId + 1,
+            )
+
+            (newModel, List(AppEffect.OpenSession(id, file)))
+
+   private def addTab(id: TabId, file: Path, dirty: Boolean)(model: AppModel): AppModel =
+      model.copy(
+         tabs    = model.tabs :+ Tab(id, file, dirty),
+         pending = model.pending - id,
+      ) |> select(id)
+
+   private def removeTab(id: TabId)(model: AppModel): AppModel =
+      model.withoutTab(id)
+
+   private def select(id: TabId)(model: AppModel): AppModel =
+      model |> unless(m => m.active.contains(id) || m.tab(id).isEmpty, _.copy(active = Some(id)))
+
+   private def setDirty(id: TabId, dirty: Boolean)(model: AppModel): AppModel =
+      model |> unless(_.tab(id).forall(_.dirty == dirty), _.mapTab(id)(_.copy(dirty = dirty)))
+
+   private def addRecent(workspace: Workspace)(model: AppModel): AppModel =
+      model.mapRecent(_.add(workspace))
+
+   private def saveTab(tab: Tab): AppEffect =
+      AppEffect.SaveSession(tab.id)
+
+   private def isClosing(id: TabId)(model: AppModel): Boolean =
+      model.closing.flatMap(_.current).contains(id)
+
+   private def stopClosing(model: AppModel): AppModel =
+      model.mapClosing(_ => None)
+
+   private def askAbout(tab: Tab, closing: Closing)(model: AppModel): Effectful[AppModel] =
+      val newModel = model
+         |> select(tab.id)
+         |> (_.mapClosing(_ => Some(closing)))
+
+      (newModel, List(AppEffect.AskUnsaved(tab.id, tab.file)))
+
+   private def continueClosing(tab: Tab)(model: AppModel): Effectful[AppModel] =
+      model.closing match
+         case Some(Closing.One(_)) =>
+            Effectful.pure(model |> stopClosing |> removeTab(tab.id))
+
+         case Some(Closing.Quit(left)) =>
+            model |> askNext(left.drop(1))
+
+         case None =>
+            Effectful.pure(model)
+
+   private def askNext(left: List[TabId])(model: AppModel): Effectful[AppModel] =
+      val waiting = left.filter(id => model.tab(id).exists(_.dirty))
+
+      waiting.headOption.flatMap(model.tab) match
+         case Some(tab) =>
+            model |> askAbout(tab, Closing.Quit(waiting))
+
+         case None =>
+            val disposals = model.tabs.map(tab => AppEffect.DisposeSession(tab.id)).toList
+
+            (model |> stopClosing, disposals :+ AppEffect.Exit)

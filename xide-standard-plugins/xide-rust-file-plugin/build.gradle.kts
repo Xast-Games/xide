@@ -6,10 +6,11 @@
 
 plugins {
     id("buildlogic.java-conventions")
+    id("scala")
 }
 
 dependencies {
-    api(project(":xide-core"))
+    api(project(":xide-plugin-api"))
     api(project(":xide-ui"))
 }
 

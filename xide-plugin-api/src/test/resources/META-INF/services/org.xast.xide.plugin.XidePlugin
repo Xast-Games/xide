@@ -1,0 +1,6 @@
+org.xast.xide.plugin.GoodPlugin
+org.xast.xide.plugin.BrokenPlugin
+org.xast.xide.plugin.Missing
+org.xast.xide.plugin.SameIdPlugin
+org.xast.xide.plugin.BrokenContributionsPlugin
+org.xast.xide.plugin.OtherPlugin

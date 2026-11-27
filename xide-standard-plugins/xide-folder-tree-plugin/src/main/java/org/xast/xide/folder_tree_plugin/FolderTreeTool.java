@@ -25,6 +25,8 @@ import org.xast.xide.core.plugin.ui.SideBarContext;
 import org.xast.xide.core.log.Log;
 import org.xast.xide.folder_tree_plugin.components.FolderTreeView;
 
+import scala.jdk.javaapi.OptionConverters;
+
 public class FolderTreeTool implements Tool, EventHandler {
     private Workspace workspace;
     private EventBus eventBus;
@@ -94,7 +96,7 @@ public class FolderTreeTool implements Tool, EventHandler {
 
         registeredDirectories.clear();
 
-        Optional<File> dir = workspace.getDirectory();
+        Optional<Path> dir = OptionConverters.toJava(workspace.directory());
         if (dir.isEmpty()) {
             watchService = Optional.empty();
             return;
@@ -102,7 +104,7 @@ public class FolderTreeTool implements Tool, EventHandler {
 
         try {
             watchService = Optional.of(FileSystems.getDefault().newWatchService());
-            registerDirectory(dir.get().toPath());
+            registerDirectory(dir.get());
         } catch (IOException e) {
             Log.error("Cannot handle file system watch service: " + e.getMessage());
             watchService = Optional.empty();

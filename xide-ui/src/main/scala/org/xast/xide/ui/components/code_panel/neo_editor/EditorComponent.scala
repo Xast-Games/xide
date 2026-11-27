@@ -56,6 +56,9 @@ class EditorComponent(
    caretBlinkTimer.setInitialDelay(EditorStyleMetrics.caretBlinkIntervalMs)
    caretBlinkTimer.start()
 
+   def dispose(): Unit =
+      caretBlinkTimer.stop()
+
    def getContent: String =
       pieceTable.lines.mkString("\n")
 

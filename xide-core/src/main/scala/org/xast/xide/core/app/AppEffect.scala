@@ -1,0 +1,20 @@
+package org.xast.xide.core.app
+
+import java.nio.file.Path
+
+import org.xast.xide.core.workspace.RecentWorkspaces
+
+enum AppEffect:
+   case OpenSession(id: TabId, file: Path)
+   case SaveSession(id: TabId)
+   case DisposeSession(id: TabId)
+   case AskUnsaved(tab: TabId, file: Path)
+   case SaveRecent(recent: RecentWorkspaces)
+   case ReportError(message: String)
+   case Exit
+
+type Effectful[T] = (T, List[AppEffect])
+
+object Effectful:
+
+   def pure[T](value: T): Effectful[T] = (value, List.empty)

@@ -23,7 +23,6 @@ val pluginProjects = listOf(
     ":xide-settings-plugin",
     ":xide-rust-file-plugin",
     ":xide-logs-plugin",
-    ":xide-scene-editor-plugin",
     ":xide-rc-plugin",
     ":xide-search-plugin"
 )
@@ -41,6 +40,13 @@ description = "xide-app"
 
 application {
     mainClass.set("org.xast.xide.app.Main")
+    applicationName = "xide"
+    applicationDefaultJvmArgs = listOf(
+        "-Dsun.java2d.opengl=true",
+        "--enable-native-access=ALL-UNNAMED",
+        "-Xms128m",
+        "-Xmx1024m"
+    )
 }
 
 val distRoot = rootProject.layout.projectDirectory.dir("dist")
