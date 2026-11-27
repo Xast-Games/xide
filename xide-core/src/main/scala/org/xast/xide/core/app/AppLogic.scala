@@ -10,8 +10,12 @@ import org.xast.xide.core.workspace.RecentWorkspaces
 
 object AppLogic:
 
-   def init(workspace: Workspace, recent: RecentWorkspaces): Effectful[AppModel] =
-      val initial = AppModel(workspace, recent)
+   def init(
+      workspace: Workspace,
+      recent: RecentWorkspaces,
+      sideBar: Option[ToolId] = None,
+   ): Effectful[AppModel] =
+      val initial = AppModel(workspace, recent, sideBar = sideBar)
 
       val withFolder = workspace.directory.fold(initial)(dir =>
          initial |> addRecent(Workspace.Directory(dir))
@@ -95,6 +99,9 @@ object AppLogic:
 
       case DirtyChanged(id, dirty) =>
          Effectful.pure(model |> setDirty(id, dirty))
+
+      case ToolClicked(id) =>
+         Effectful.pure(model.copy(sideBar = Option.unless(model.sideBar.contains(id))(id)))
 
       case TabSelected(id) =>
          Effectful.pure(model |> select(id))

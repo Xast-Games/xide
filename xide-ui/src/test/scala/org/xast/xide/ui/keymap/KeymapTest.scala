@@ -2,11 +2,8 @@ package org.xast.xide.ui.keymap
 
 import javax.swing.{JTextField, KeyStroke}
 
-import com.moandjiezana.toml.Toml
-
 import org.xast.xide.core.config.XideConfig
-import org.xast.xide.core.event.EventBus
-import org.xast.xide.plugin.{Command, CommandId, MenuEntry, Scope}
+import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope}
 
 class KeymapTest extends munit.FunSuite:
 
@@ -31,6 +28,14 @@ class KeymapTest extends munit.FunSuite:
 
    test("a parsed key equals the key of an event"):
       assertEquals(key("control shift O"), KeyStroke.getKeyStroke('O'.toInt, java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK))
+
+   test("typed keys equal the parsed ones"):
+      import java.awt.event.KeyEvent.*
+      assertEquals(Keys.ctrl(VK_S), key("control S"))
+      assertEquals(Keys.ctrlShift(VK_O), key("control shift O"))
+      assertEquals(Keys.ctrlAlt(VK_H), key("control alt H"))
+      assertEquals(Keys.alt(VK_F4), key("alt F4"))
+      assertEquals(Keys.plain(VK_DELETE), key("DELETE"))
 
    test("bare keys"):
       assert(Keys.isBare(key("F")))
@@ -126,7 +131,7 @@ class KeymapTest extends munit.FunSuite:
       assertEquals(map.bound(command("unknown", "control U")).keys, Some(key("control U")))
 
    test("overrides are read from the keymap section"):
-      val toml = Toml().read(
+      val config = XideConfig.parse(
          """[config.keymap."xide.save"]
            |description = "Save"
            |value = "control alt S"
@@ -139,8 +144,8 @@ class KeymapTest extends munit.FunSuite:
            |description = "Broken"
            |value = "not a key at all"
            |""".stripMargin
-      )
-      val overrides = KeymapConfig.overrides(XideConfig.fromToml(EventBus(), toml))
+      ).toOption.get._1
+      val overrides = KeymapConfig.overrides(config)
       assertEquals(
          overrides,
          Map(CommandId("xide.save") -> Some(key("control alt S")), CommandId("xide.exit") -> None),

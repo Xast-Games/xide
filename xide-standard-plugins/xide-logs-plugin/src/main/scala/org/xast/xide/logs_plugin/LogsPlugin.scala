@@ -1,11 +1,15 @@
 package org.xast.xide.logs_plugin
 
-import org.xast.xide.core.event.EventBus
-import org.xast.xide.core.plugin.bottom.BottomPanelPlugin
-import org.xast.xide.core.plugin.bottom.BottomPanelView
+import scala.swing.Component
 
-class LogsPlugin extends BottomPanelPlugin:
-    
-    override def tabName: String = "Logs"
+import org.xast.xide.plugin.{BottomTab, Contribution, PluginId, XidePlugin}
 
-    override def view(eventBus: EventBus): BottomPanelView = LogsView()
+class LogsPlugin extends XidePlugin:
+
+   override def id: PluginId = PluginId("logs")
+
+   override def name: String = "Logs"
+
+   override def contributions: List[Contribution] = List(
+      Contribution.BottomPanel(BottomTab("Logs", _ => Component.wrap(LogsView())))
+   )

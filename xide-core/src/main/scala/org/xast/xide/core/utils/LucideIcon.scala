@@ -1,0 +1,44 @@
+package org.xast.xide.core.utils
+
+import java.awt.Color
+
+import scala.collection.mutable
+
+import com.formdev.flatlaf.extras.FlatSVGIcon
+import com.formdev.flatlaf.extras.FlatSVGIcon.ColorFilter
+
+enum LucideIcon(val fileName: String):
+   case FolderTree extends LucideIcon("folder-tree")
+   case FileSearchCorner extends LucideIcon("file-search-corner")
+   case Cog extends LucideIcon("cog")
+   case Bolt extends LucideIcon("bolt")
+   case Component extends LucideIcon("component")
+   case File extends LucideIcon("file")
+   case Folder extends LucideIcon("folder")
+   case Package extends LucideIcon("package")
+   case Parentheses extends LucideIcon("parentheses")
+   case ScrollText extends LucideIcon("scroll-text")
+   case Variable extends LucideIcon("variable")
+   case X extends LucideIcon("x")
+   case Coffee extends LucideIcon("coffee")
+   case CircleX extends LucideIcon("circle-x")
+   case Info extends LucideIcon("info")
+   case Hammer extends LucideIcon("hammer")
+   case Play extends LucideIcon("play")
+   case EllipsisVertical extends LucideIcon("ellipsis-vertical")
+   case SunMoon extends LucideIcon("sun-moon")
+   case Boxes extends LucideIcon("boxes")
+   case Search extends LucideIcon("search")
+   case TriangleAlert extends LucideIcon("triangle-alert")
+
+   def icon(size: Int, tint: Color): FlatSVGIcon =
+      val icon = LucideIcon.base(this).derive(size, size)
+      icon.setColorFilter(ColorFilter(_ => tint))
+      icon
+
+object LucideIcon:
+
+   private val cache: mutable.Map[LucideIcon, FlatSVGIcon] = mutable.Map.empty
+
+   private def base(icon: LucideIcon): FlatSVGIcon =
+      cache.getOrElseUpdate(icon, FlatSVGIcon(s"icons/lucide/${icon.fileName}.svg"))

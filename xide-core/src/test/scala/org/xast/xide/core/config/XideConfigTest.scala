@@ -2,8 +2,6 @@ package org.xast.xide.core.config
 
 import java.nio.file.{Files, Path}
 
-import org.xast.xide.core.event.EventBus
-
 class XideConfigTest extends munit.FunSuite:
 
    private val dir = FunFixture[Path](
@@ -11,36 +9,63 @@ class XideConfigTest extends munit.FunSuite:
       teardown = _ => (),
    )
 
-   private def load(path: Path): XideConfig = XideConfig.load(new EventBus(), path)
+   private def load(path: Path): XideConfig = XideConfigStore(path).load()
 
    dir.test("a missing config is created and can be read again"): dir =>
       val path = dir.resolve("missing").resolve("xide.toml")
 
-      assert(load(path).getFields.isEmpty)
+      assertEquals(load(path), XideConfig.empty)
       assert(Files.exists(path))
-      assert(load(path).getFields.isEmpty)
+      assertEquals(load(path), XideConfig.empty)
 
    dir.test("an empty file is an empty config"): dir =>
-      assert(load(Files.createFile(dir.resolve("xide.toml"))).getFields.isEmpty)
+      assertEquals(load(Files.createFile(dir.resolve("xide.toml"))), XideConfig.empty)
 
    dir.test("a broken file is kept"): dir =>
       for text <- List("[config\nbroken = ", "config = 5\n") do
          val path = Files.writeString(dir.resolve("xide.toml"), text)
-         assert(load(path).getFields.isEmpty)
+         assertEquals(load(path), XideConfig.empty)
          assertEquals(Files.readString(path), text)
 
-   dir.test("values are read"): dir =>
-      val path = Files.writeString(
-         dir.resolve("xide.toml"),
+   test("values of every kind are read"):
+      val text =
          """[config.editor.theme]
            |description = "Theme"
            |value = "dark"
            |
            |[config.editor.wrap]
-           |description = "Wrap lines"
            |value = true
-           |""".stripMargin,
-      )
-      val config = load(path)
-      assertEquals(config.getString("editor", "theme", ""), "dark")
-      assertEquals(config.getBoolean("editor", "wrap", false), true)
+           |
+           |[config.editor.tab]
+           |value = 4
+           |
+           |[config.editor.zoom]
+           |value = 1.5
+           |
+           |[config.editor.rulers]
+           |value = ["80", "120"]
+           |""".stripMargin
+
+      val (config, problems) = XideConfig.parse(text).toOption.get
+      assertEquals(problems, Nil)
+      assertEquals(config.string("editor", "theme"), Some("dark"))
+      assertEquals(config.field("editor", "theme").map(_.description), Some("Theme"))
+      assertEquals(config.boolean("editor", "wrap"), Some(true))
+      assertEquals(config.int("editor", "tab"), Some(4L))
+      assertEquals(config.float("editor", "zoom"), Some(1.5))
+      assertEquals(config.strings("editor", "rulers"), Some(List("80", "120")))
+      assertEquals(config.int("editor", "theme"), None)
+      assertEquals(config.string("missing", "theme"), None)
+
+   test("quoted keys lose their quotes, bad records are reported"):
+      val text =
+         """[config.keymap."xide.save"]
+           |value = "control alt S"
+           |
+           |[config.keymap.broken]
+           |description = "no value"
+           |""".stripMargin
+
+      val (config, problems) = XideConfig.parse(text).toOption.get
+      assertEquals(config.string("keymap", "xide.save"), Some("control alt S"))
+      assertEquals(problems, List("Config `keymap.broken`: no `value`"))

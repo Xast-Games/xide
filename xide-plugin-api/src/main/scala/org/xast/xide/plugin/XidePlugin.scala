@@ -10,3 +10,5 @@ final case class PluginId(value: String)
 enum Contribution:
    case FileType(provider: EditorProvider)
    case Menu(entries: List[MenuEntry])
+   case Tool(tool: SideBarTool)
+   case BottomPanel(tab: BottomTab)

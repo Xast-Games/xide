@@ -204,6 +204,14 @@ class AppLogicTest extends munit.FunSuite:
       )
       assertEquals(run(model, AppEvent.IntentFinished(id, Intent.Paste, Right(()))), Effectful.pure(model))
 
+   test("a tool button opens its panel, closes it on the second click, switches to another one"):
+      val (search, files) = (ToolId("search"), ToolId("files"))
+      val opened = run(blank, AppEvent.ToolClicked(search))
+      assertEquals(opened, Effectful.pure(blank.copy(sideBar = Some(search))))
+      assertEquals(run(opened._1, AppEvent.ToolClicked(files))._1.sideBar, Some(files))
+      assertEquals(run(opened._1, AppEvent.ToolClicked(search))._1.sideBar, None)
+      assertEquals(AppLogic.init(Workspace.Blank, RecentWorkspaces.empty, Some(files))._1.sideBar, Some(files))
+
    test("quit without changes"):
       val model = opened(a, b)
       val (_, effects) = run(model, AppEvent.QuitRequested)

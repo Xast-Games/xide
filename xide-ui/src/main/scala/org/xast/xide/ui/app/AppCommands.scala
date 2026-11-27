@@ -1,5 +1,6 @@
 package org.xast.xide.ui.app
 
+import java.awt.event.KeyEvent.*
 import java.io.File
 import java.nio.file.Files
 import javax.swing.JFrame
@@ -7,8 +8,7 @@ import javax.swing.JFrame
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel}
 import org.xast.xide.core.editor.Intent
-import org.xast.xide.plugin.{Command, CommandId, MenuEntry, Scope}
-import org.xast.xide.ui.keymap.Keys
+import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope}
 import org.xast.xide.ui.utils.FileChooser
 import org.xast.xide.ui.utils.FileChooser.FileChooserMode
 
@@ -18,38 +18,120 @@ final class AppCommands(
    frame: () => Option[JFrame],
 ):
 
-   val newFile: Command = command("xide.newFile", "New file...", "control N"):
-      choose(FileChooserMode.FILES, save = true)(fileChosen)
+   val newFile: Command = Command(
+      id    = CommandId("xide.newFile"),
+      title = "New file...",
+      keys  = Some(Keys.ctrl(VK_N)),
+      run   = () => choose(FileChooserMode.FILES, save = true)(fileChosen),
+   )
 
-   val openFile: Command = command("xide.openFile", "Open file...", "control O"):
-      choose(FileChooserMode.FILES, save = false)(fileChosen)
+   val openFile: Command = Command(
+      id    = CommandId("xide.openFile"),
+      title = "Open file...",
+      keys  = Some(Keys.ctrl(VK_O)),
+      run   = () => choose(FileChooserMode.FILES, save = false)(fileChosen),
+   )
 
-   val openFolder: Command = command("xide.openFolder", "Open folder...", "control shift O"):
-      choose(FileChooserMode.DIRS, save = false)(folderChosen)
+   val openFolder: Command = Command(
+      id    = CommandId("xide.openFolder"),
+      title = "Open folder...",
+      keys  = Some(Keys.ctrlShift(VK_O)),
+      run   = () => choose(FileChooserMode.DIRS, save = false)(folderChosen),
+   )
 
-   val openLatest: Command = command(
-      "xide.openLatest", "Open the latest workspace", "control shift R",
+   val openLatest: Command = Command(
+      id      = CommandId("xide.openLatest"),
+      title   = "Open the latest workspace",
+      keys    = Some(Keys.ctrlShift(VK_R)),
       enabled = () => model().recent.items.nonEmpty,
-   )(model().recent.items.headOption.foreach(open))
+      run     = () => model().recent.items.headOption.foreach(open),
+   )
 
-   val save: Command = command("xide.save", "Save", "control S", enabled = hasTab):
-      dispatch(AppEvent.IntentRequested(Intent.Save))
+   val save: Command = Command(
+      id      = CommandId("xide.save"),
+      title   = "Save",
+      keys    = Some(Keys.ctrl(VK_S)),
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Save)),
+   )
 
-   val saveAll: Command = command(
-      "xide.saveAll", "Save all", "control shift S",
+   val saveAll: Command = Command(
+      id      = CommandId("xide.saveAll"),
+      title   = "Save all",
+      keys    = Some(Keys.ctrlShift(VK_S)),
       enabled = () => model().tabs.exists(_.dirty),
-   )(dispatch(AppEvent.SaveAll))
+      run     = () => dispatch(AppEvent.SaveAll),
+   )
 
-   val exit: Command = command("xide.exit", "Exit", "control Q"):
-      dispatch(AppEvent.QuitRequested)
+   val exit: Command = Command(
+      id    = CommandId("xide.exit"),
+      title = "Exit",
+      keys  = Some(Keys.ctrl(VK_Q)),
+      run   = () => dispatch(AppEvent.QuitRequested),
+   )
 
-   val undo: Command = intent("xide.undo", "Undo", "control Z", Intent.Undo)
-   val redo: Command = intent("xide.redo", "Redo", "control Y", Intent.Redo)
-   val cut: Command = intent("xide.cut", "Cut", "control X", Intent.Cut)
-   val copy: Command = intent("xide.copy", "Copy", "control C", Intent.Copy)
-   val paste: Command = intent("xide.paste", "Paste", "control V", Intent.Paste)
-   val delete: Command = intent("xide.delete", "Delete", "DELETE", Intent.Delete)
-   val selectAll: Command = intent("xide.selectAll", "Select all", "control A", Intent.SelectAll)
+   val undo: Command = Command(
+      id      = CommandId("xide.undo"),
+      title   = "Undo",
+      keys    = Some(Keys.ctrl(VK_Z)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Undo)),
+   )
+
+   val redo: Command = Command(
+      id      = CommandId("xide.redo"),
+      title   = "Redo",
+      keys    = Some(Keys.ctrl(VK_Y)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Redo)),
+   )
+
+   val cut: Command = Command(
+      id      = CommandId("xide.cut"),
+      title   = "Cut",
+      keys    = Some(Keys.ctrl(VK_X)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Cut)),
+   )
+
+   val copy: Command = Command(
+      id      = CommandId("xide.copy"),
+      title   = "Copy",
+      keys    = Some(Keys.ctrl(VK_C)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Copy)),
+   )
+
+   val paste: Command = Command(
+      id      = CommandId("xide.paste"),
+      title   = "Paste",
+      keys    = Some(Keys.ctrl(VK_V)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Paste)),
+   )
+
+   val delete: Command = Command(
+      id      = CommandId("xide.delete"),
+      title   = "Delete",
+      keys    = Some(Keys.plain(VK_DELETE)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.Delete)),
+   )
+
+   val selectAll: Command = Command(
+      id      = CommandId("xide.selectAll"),
+      title   = "Select all",
+      keys    = Some(Keys.ctrl(VK_A)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = () => dispatch(AppEvent.IntentRequested(Intent.SelectAll)),
+   )
 
    val all: List[Command] = List(
       newFile, openFile, openFolder, openLatest, save, saveAll, exit,
@@ -76,25 +158,6 @@ final class AppCommands(
 
    private def hasTab: () => Boolean =
       () => model().activeTab.isDefined
-
-   private def intent(id: String, title: String, keys: String, intent: Intent): Command =
-      command(id, title, keys, Scope.Editor, hasTab)(dispatch(AppEvent.IntentRequested(intent)))
-
-   private def command(
-      id: String,
-      title: String,
-      keys: String,
-      scope: Scope = Scope.Global,
-      enabled: () => Boolean = () => true,
-   )(action: => Unit): Command =
-      Command(
-         id      = CommandId(id),
-         title   = title,
-         keys    = Keys.parse(keys),
-         scope   = scope,
-         enabled = enabled,
-         run     = () => action,
-      )
 
    private def fileChosen(file: File): AppEvent =
       val path = Workspace.normalize(file.toPath)

@@ -10,7 +10,7 @@ class FolderTreePlugin extends ToolPlugin:
     
     override def toolTip: String = "Project tree"
 
-    override def icon: LucideIcon = LucideIcon.FOLDER_TREE
+    override def icon: LucideIcon = LucideIcon.FolderTree
 
     override def orientation: ToolOrientation = ToolOrientation.NORTH
 

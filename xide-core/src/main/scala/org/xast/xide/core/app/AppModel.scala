@@ -12,6 +12,7 @@ final case class AppModel(
    active: Option[TabId] = None,
    pending: Map[TabId, Path] = Map.empty,
    closing: Option[Closing] = None,
+   sideBar: Option[ToolId] = None,
    nextId: Long = 0,
 ):
 
@@ -58,6 +59,8 @@ final case class Tab(
 )
 
 final case class TabId(value: Long)
+
+final case class ToolId(value: String)
 
 enum Closing:
    case One(tab: TabId)

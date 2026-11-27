@@ -5,7 +5,7 @@ import java.awt.event.KeyEvent
 import javax.swing.{JComponent, KeyStroke, SwingUtilities}
 import javax.swing.text.JTextComponent
 
-import org.xast.xide.plugin.Command
+import org.xast.xide.plugin.{Command, Keys}
 
 final class KeymapDispatcher(
    window: () => Option[Window],

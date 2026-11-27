@@ -23,4 +23,4 @@ object XideDirs:
          else
             env("XDG_CONFIG_HOME").filterNot(_.isBlank).fold(Path.of(home, ".config"))(Path.of(_))
 
-      base.resolve(XideConfig.CONFIG_FOLDER)
+      base.resolve(XideConfig.folderName)

@@ -5,7 +5,7 @@ import javax.swing.KeyStroke
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
-import org.xast.xide.plugin.{Command, CommandId, Scope}
+import org.xast.xide.plugin.{Command, CommandId, Keys, Scope}
 
 final case class Keymap(
    commands: List[Command],

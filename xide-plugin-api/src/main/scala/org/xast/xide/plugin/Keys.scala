@@ -1,4 +1,4 @@
-package org.xast.xide.ui.keymap
+package org.xast.xide.plugin
 
 import java.awt.event.InputEvent
 import java.awt.event.KeyEvent
@@ -6,6 +6,21 @@ import java.awt.event.KeyEvent.*
 import javax.swing.KeyStroke
 
 object Keys:
+
+   def ctrl(key: Int): KeyStroke =
+      KeyStroke.getKeyStroke(key, InputEvent.CTRL_DOWN_MASK)
+
+   def ctrlShift(key: Int): KeyStroke =
+      KeyStroke.getKeyStroke(key, InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK)
+
+   def ctrlAlt(key: Int): KeyStroke =
+      KeyStroke.getKeyStroke(key, InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK)
+
+   def alt(key: Int): KeyStroke =
+      KeyStroke.getKeyStroke(key, InputEvent.ALT_DOWN_MASK)
+
+   def plain(key: Int): KeyStroke =
+      KeyStroke.getKeyStroke(key, 0)
 
    private val modifierMask: Int =
       InputEvent.SHIFT_DOWN_MASK | InputEvent.CTRL_DOWN_MASK | InputEvent.ALT_DOWN_MASK |

@@ -1,7 +1,6 @@
 package org.xast.xide.logs_plugin
 
 import org.xast.xide.core.log.{Log, LogEntry, LogLevel}
-import org.xast.xide.core.plugin.bottom.BottomPanelView
 import org.xast.xide.ui.utils.XideStyle
 import org.xast.xide.logs_plugin.LogTableModel.Column
 
@@ -18,7 +17,7 @@ object LogsView:
     val levelColumnWidth = 90
     val rowPadding       = 6
 
-class LogsView extends BottomPanelView, Reactor:
+class LogsView extends javax.swing.JPanel, Reactor:
     import LogsView.*
 
     if !SwingUtilities.isEventDispatchThread then

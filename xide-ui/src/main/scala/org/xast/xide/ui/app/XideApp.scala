@@ -1,34 +1,36 @@
 package org.xast.xide.ui.app
 
 import java.awt.{Component, KeyboardFocusManager}
-import javax.swing.{JComponent, JFrame, JMenu}
+
+import scala.collection.mutable
+import scala.swing
+import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
-import org.xast.xide.core.app.{AppEffect, AppEvent, AppLogic, AppModel, Runtime}
+import org.xast.xide.core.app.{AppEffect, AppEvent, AppLogic, AppModel, Runtime, ToolId}
 import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.event.{EventBus, FileOpenRequestedEvent, WorkspaceChangedEvent}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
-import org.xast.xide.plugin.{Contribution, EditorSession, XidePlugin}
+import org.xast.xide.plugin.{BottomTab, Contribution, EditorSession, SideBarTool, ToolKind, XideHost, XidePlugin}
 import org.xast.xide.ui.editor.TextEditorProvider
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
 
 final class XideApp(
    initialWorkspace: Workspace,
    plugins: List[XidePlugin],
+   legacyTabs: List[BottomTab],
    eventBus: EventBus,
    config: XideConfig,
-) extends AppShell:
-
-   private var frame: Option[JFrame] = None
+):
 
    private val recentStore = RecentWorkspacesStore(
       XideDirs.config.resolve(RecentWorkspacesStore.fileName)
    )
 
    private val contributions = plugins.flatMap(_.contributions)
-   private val commands = AppCommands(dispatch, () => runtime.model, () => frame)
+   private val commands: AppCommands = AppCommands(dispatch, () => runtime.model, () => Some(window.frame))
    private val overrides = KeymapConfig.overrides(config)
 
    private val keymap: Keymap = withProblems(
@@ -43,14 +45,29 @@ final class XideApp(
       TextEditorProvider,
    )
 
+   private val host: AppHost = AppHost(() => window.frame, config, () => runtime.model, sessions, dispatch)
+   private val tools = uniqueTools(contributions.collect { case Contribution.Tool(tool) => tool })
+   private val toolPanels = mutable.Map.empty[ToolId, swing.Component]
+
    private val tabs = EditorTabs(sessions, dispatch)
    private val files = FileMenu(commands, keymap, dispatch)
-   private val effects = AppEffects(sessions, recentStore, () => frame, () => System.exit(0))
-   override val editMenu: JMenu = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap)
-   override val pluginsMenu: JMenu = PluginsMenu.build(plugins, keymap)
 
-   private val runtime = Runtime[AppModel, AppEvent, AppEffect](
-      initial      = AppLogic.init(initialWorkspace, recentStore.load()),
+   private val window: XideWindow = XideWindow(
+      editorArea = tabs,
+      toolStrip  = ToolStrip(tools, clicked),
+      bottomTabs = BottomTabs(contributions.collect { case Contribution.BottomPanel(tab) => tab } ++ legacyTabs, host),
+      menus      = XideWindow.Menus(
+         file    = files.menu,
+         edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap),
+         plugins = PluginsMenu.build(plugins, keymap),
+      ),
+      onClose    = () => dispatch(AppEvent.QuitRequested),
+   )
+
+   private val effects = AppEffects(sessions, recentStore, () => Some(window.frame), () => System.exit(0))
+
+   private val runtime: Runtime[AppModel, AppEvent, AppEffect] = Runtime(
+      initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id)),
       update       = AppLogic.update,
       render       = render,
       runEffect    = effects.run,
@@ -58,6 +75,15 @@ final class XideApp(
    )
 
    files.showRecent(runtime.model.recent)
+   showSideBar(runtime.model)
+
+   KeyboardFocusManager.getCurrentKeyboardFocusManager.addKeyEventDispatcher(
+      KeymapDispatcher(
+         window = () => Some(window.frame),
+         keymap = () => keymap,
+         editor = () => activeSession.map(_.component.peer: Component),
+      )
+   )
 
    eventBus.subscribe(
       classOf[FileOpenRequestedEvent],
@@ -65,6 +91,7 @@ final class XideApp(
    )
 
    def start(): Unit =
+      window.show()
       runtime.start()
 
    def dispatch(event: AppEvent): Unit =
@@ -72,6 +99,10 @@ final class XideApp(
 
    private def render(prev: AppModel, next: AppModel): Unit =
       tabs.render(prev, next)
+      host.render(prev, next)
+
+      if prev.sideBar != next.sideBar then
+         showSideBar(next)
 
       if prev.recent != next.recent then
          files.showRecent(next.recent)
@@ -79,37 +110,47 @@ final class XideApp(
       if prev.workspace != next.workspace then
          eventBus.publish(new WorkspaceChangedEvent(next.workspace))
 
+   private def clicked(tool: SideBarTool): Unit = tool.kind match
+      case ToolKind.Panel(_) =>
+         dispatch(AppEvent.ToolClicked(tool.id))
+
+      case ToolKind.Action(run) =>
+         try
+            run(host)
+         catch
+            case NonFatal(e) => Log.error(s"Tool `${tool.id.value}` failed", e)
+
+   private def showSideBar(model: AppModel): Unit =
+      val panel = for
+         id     <- model.sideBar
+         tool   <- tools.find(_.id == id)
+         create <- Some(tool.kind).collect { case ToolKind.Panel(create) => create }
+         panel  <- toolPanels.get(id).orElse(createPanel(tool, create))
+      yield panel
+
+      window.showSideBar(panel)
+
+   private def createPanel(tool: SideBarTool, create: XideHost => swing.Component): Option[swing.Component] =
+      try
+         val panel = create(host)
+         toolPanels(tool.id) = panel
+         Some(panel)
+      catch
+         case NonFatal(e) =>
+            Log.error(s"Cannot open tool `${tool.id.value}`", e)
+            None
+
+   private def uniqueTools(all: List[SideBarTool]): List[SideBarTool] =
+      all.foldLeft(List.empty[SideBarTool]): (kept, tool) =>
+         if kept.exists(_.id == tool.id) then
+            Log.error(s"Tool `${tool.id.value}` is defined twice, the second one is skipped")
+            kept
+         else
+            kept :+ tool
+
    private def activeSession: Option[EditorSession] =
       runtime.model.activeTab.flatMap(tab => sessions.get(tab.id))
 
    private def withProblems(result: (Keymap, List[String])): Keymap =
       result._2.foreach(Log.error)
       result._1
-
-   override def attach(frame: JFrame): Unit =
-      this.frame = Some(frame)
-
-      KeyboardFocusManager.getCurrentKeyboardFocusManager.addKeyEventDispatcher(
-         KeymapDispatcher(
-            window = () => this.frame,
-            keymap = () => keymap,
-            editor = () => activeSession.map(_.component.peer: Component),
-         )
-      )
-
-   override def editorArea: JComponent = tabs.peer
-
-   override def fileMenu: JMenu = files.menu
-
-   override def workspace: Workspace = runtime.model.workspace
-
-   override def quit(): Unit = dispatch(AppEvent.QuitRequested)
-
-trait AppShell:
-   def attach(frame: JFrame): Unit
-   def editorArea: JComponent
-   def fileMenu: JMenu
-   def editMenu: JMenu
-   def pluginsMenu: JMenu
-   def workspace: Workspace
-   def quit(): Unit
