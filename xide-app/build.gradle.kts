@@ -18,7 +18,7 @@ plugins {
 }
 
 val pluginProjects = listOf(
-    // ":xide-folder-tree-plugin",
+    ":xide-folder-tree-plugin",
     ":xide-terminal-plugin",
     ":xide-settings-plugin",
     ":xide-rust-file-plugin",

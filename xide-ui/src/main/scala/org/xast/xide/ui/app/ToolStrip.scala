@@ -8,7 +8,10 @@ import scala.swing.{BorderPanel, BoxPanel, Button, Orientation}
 import org.xast.xide.plugin.{SideBarTool, ToolPlacement}
 import org.xast.xide.ui.utils.XideStyle
 
-final class ToolStrip(tools: List[SideBarTool], onClick: SideBarTool => Unit) extends BorderPanel:
+final class ToolStrip(
+   tools: List[SideBarTool], 
+   onClick: SideBarTool => Unit,
+) extends BorderPanel:
 
    private val style = XideStyle.getCurrent()
    private val top = new BoxPanel(Orientation.Vertical)

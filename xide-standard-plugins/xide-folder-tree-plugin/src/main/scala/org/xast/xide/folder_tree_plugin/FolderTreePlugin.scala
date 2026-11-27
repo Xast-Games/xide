@@ -1,25 +1,22 @@
 package org.xast.xide.folder_tree_plugin
 
-import org.xast.xide.core.plugin.tool.Tool
-import org.xast.xide.core.plugin.tool.ToolOrientation
-import org.xast.xide.core.plugin.tool.ToolPlugin
-import org.xast.xide.core.plugin.ui.UIContext
+import org.xast.xide.core.app.ToolId
 import org.xast.xide.core.utils.LucideIcon
+import org.xast.xide.plugin.{Contribution, PluginId, SideBarTool, ToolKind, XidePlugin}
 
-class FolderTreePlugin extends ToolPlugin:
-    
-    override def toolTip: String = "Project tree"
+class FolderTreePlugin extends XidePlugin:
 
-    override def icon: LucideIcon = LucideIcon.FolderTree
+   override def id: PluginId = PluginId("folder-tree")
 
-    override def orientation: ToolOrientation = ToolOrientation.NORTH
+   override def name: String = "Folder Tree"
 
-    override def tool(context: UIContext): Tool = new FolderTreeTool(
-        context.eventBus,
-        context.sideBar, 
-        context.currentWorkspace,
-    )
-
-    override def runAtStartup: Boolean = true
-    
-    override def priority: Int = 0
+   override def contributions: List[Contribution] = List(
+      Contribution.Tool(SideBarTool(
+         id          = ToolId("folder-tree"),
+         title       = "Project tree",
+         icon        = LucideIcon.FolderTree,
+         kind        = ToolKind.Panel(host => FolderTreePanel(host)),
+         order       = 0,
+         openAtStart = true,
+      ))
+   )

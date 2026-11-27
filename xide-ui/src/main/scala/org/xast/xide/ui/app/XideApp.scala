@@ -9,19 +9,16 @@ import scala.util.control.NonFatal
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEffect, AppEvent, AppLogic, AppModel, Runtime, ToolId}
 import org.xast.xide.core.config.XideConfig
-import org.xast.xide.core.event.{EventBus, FileOpenRequestedEvent, WorkspaceChangedEvent}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
-import org.xast.xide.plugin.{BottomTab, Contribution, EditorSession, SideBarTool, ToolKind, XideHost, XidePlugin}
+import org.xast.xide.plugin.{Contribution, EditorSession, SideBarTool, ToolKind, XideHost, XidePlugin}
 import org.xast.xide.ui.editor.TextEditorProvider
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
 
 final class XideApp(
    initialWorkspace: Workspace,
    plugins: List[XidePlugin],
-   legacyTabs: List[BottomTab],
-   eventBus: EventBus,
    config: XideConfig,
 ):
 
@@ -51,11 +48,12 @@ final class XideApp(
 
    private val tabs = EditorTabs(sessions, dispatch)
    private val files = FileMenu(commands, keymap, dispatch)
+   private val bottomTabs = BottomTabs()
 
    private val window: XideWindow = XideWindow(
       editorArea = tabs,
       toolStrip  = ToolStrip(tools, clicked),
-      bottomTabs = BottomTabs(contributions.collect { case Contribution.BottomPanel(tab) => tab } ++ legacyTabs, host),
+      bottomTabs = bottomTabs,
       menus      = XideWindow.Menus(
          file    = files.menu,
          edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap),
@@ -76,6 +74,7 @@ final class XideApp(
 
    files.showRecent(runtime.model.recent)
    showSideBar(runtime.model)
+   bottomTabs.open(contributions.collect { case Contribution.BottomPanel(tab) => tab }, host)
 
    KeyboardFocusManager.getCurrentKeyboardFocusManager.addKeyEventDispatcher(
       KeymapDispatcher(
@@ -83,11 +82,6 @@ final class XideApp(
          keymap = () => keymap,
          editor = () => activeSession.map(_.component.peer: Component),
       )
-   )
-
-   eventBus.subscribe(
-      classOf[FileOpenRequestedEvent],
-      e => if !e.file.isDirectory then dispatch(AppEvent.OpenFile(Workspace.normalize(e.file.toPath))),
    )
 
    def start(): Unit =
@@ -106,9 +100,6 @@ final class XideApp(
 
       if prev.recent != next.recent then
          files.showRecent(next.recent)
-
-      if prev.workspace != next.workspace then
-         eventBus.publish(new WorkspaceChangedEvent(next.workspace))
 
    private def clicked(tool: SideBarTool): Unit = tool.kind match
       case ToolKind.Panel(_) =>

@@ -16,18 +16,6 @@ dependencies {
     api(libs.org.scala.lang.scala3.library)
     testImplementation(libs.junit.junit)
     testImplementation(libs.munit)
-    compileOnly(libs.org.projectlombok.lombok)
-    annotationProcessor(libs.org.projectlombok.lombok)
-    testCompileOnly(libs.org.projectlombok.lombok)
-    testAnnotationProcessor(libs.org.projectlombok.lombok)
-}
-
-// Joint compilation: scalac reads the Java sources too, so Java code here can use Scala classes
-sourceSets {
-    main {
-        scala.setSrcDirs(listOf("src/main/scala", "src/main/java"))
-        java.setSrcDirs(emptyList<String>())
-    }
 }
 
 description = "xide-core"
