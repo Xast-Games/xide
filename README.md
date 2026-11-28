@@ -1,7 +1,10 @@
 # Xide - an IDE for Xast
 
 ```sh
-./gradlew :xide-app:assemble
+sbt xide-app/run              # build and start
+sbt test                      # run the tests
+sbt xide-app/installDist      # app with launchers in xide-app/target/install/xide
+sbt xide-app/syncDistLayout   # dist/ with bundled Temurin JDKs
 ```
 
 For now I am directing all the efforts to making a 3D editor for XastGE, because I don't want to use RSyntaxTextArea and LSP for a text editor, so I am planning to rewrite its plugins to Kotlin and use [kotlin-tree-sitter](https://github.com/tree-sitter/kotlin-tree-sitter) for this; so code editor refactorings TBD are:

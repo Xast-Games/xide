@@ -2,13 +2,11 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "gradle-run-xide-debug",
+      "label": "sbt-run-xide-debug",
       "type": "shell",
-      "command": "./gradlew",
+      "command": "sbt",
       "args": [
-        ":xide-app:run",
-        "--debug-jvm",
-        "--no-configuration-cache"
+        "runDebug"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

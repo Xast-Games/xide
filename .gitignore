@@ -16,9 +16,10 @@ buildNumber.properties
 # JDT-specific (Eclipse Java Development Tools)
 .classpath
 
-.gradle/
+.bsp/
+project/metals.sbt
+project/project/
 dist/
-build/
 
 .idea/
 .metals/

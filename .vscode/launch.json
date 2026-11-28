@@ -2,12 +2,12 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Xide App (Start Gradle + Attach)",
+      "name": "Xide App (Start sbt + Attach)",
       "type": "java",
       "request": "attach",
       "hostName": "localhost",
       "port": 5005,
-      "preLaunchTask": "gradle-run-xide-debug"
+      "preLaunchTask": "sbt-run-xide-debug"
     },
     {
       "name": "Xide App (Attach Only, no rebuild)",

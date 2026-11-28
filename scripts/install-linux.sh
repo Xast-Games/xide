@@ -6,7 +6,7 @@
 #   --icon=NAME                           the icon to install: default, gruvbox or tela
 #
 # Installs (no root needed):
-#   ~/.local/share/xide/                                  the application (Gradle installDist)
+#   ~/.local/share/xide/                                  the application (sbt installDist)
 #   ~/.local/bin/xide                                     a link to its launcher
 #   ~/.local/share/applications/xide.desktop              the menu / dock entry
 #   ~/.local/share/icons/hicolor/scalable/apps/xide.svg
@@ -25,7 +25,7 @@ APP_DIR="$DATA_HOME/$APP_ID"
 BIN_LINK="$HOME/.local/bin/$APP_ID"
 DESKTOP_FILE="$DATA_HOME/applications/$APP_ID.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/$APP_ID.svg"
-BUILD_DIR="$REPO/xide-app/build/install/$APP_ID"
+BUILD_DIR="$REPO/xide-app/target/install/$APP_ID"
 LOGO_DIR="$REPO/xide-ui/src/main/resources/icons"
 
 logo_for() {
@@ -135,7 +135,7 @@ install() {
 
     # Build before touching the old install, so a failed build leaves it working.
     say "Building"
-    (cd "$REPO" && ./gradlew --quiet :xide-app:installDist)
+    (cd "$REPO" && sbt -batch --error xide-app/installDist)
     [ -x "$BUILD_DIR/bin/$APP_ID" ] || die "build did not produce $BUILD_DIR/bin/$APP_ID"
 
     if [ -e "$APP_DIR" ]; then
