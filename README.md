@@ -1,5 +1,12 @@
 # Xide - an IDE for Xast
 
+Plugins build some of their editors from repositories in `vendor/` (git submodules, with Git LFS for their assets):
+
+```sh
+git clone --recurse-submodules https://github.com/xast-platform/xide.git   # or, in an existing clone:
+git submodule update --init
+```
+
 ```sh
 sbt xide-app/run              # build and start
 sbt test                      # run the tests

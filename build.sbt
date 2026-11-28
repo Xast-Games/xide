@@ -11,7 +11,7 @@ ThisBuild / scalacOptions ++= Seq(
 
 ThisBuild / resolvers += "JetBrains IntelliJ dependencies" at "https://packages.jetbrains.team/maven/p/ij/intellij-dependencies"
 
-val flatlafVersion  = "3.7"
+val flatlafVersion  = "3.7.2"
 val jeditermVersion = "3.61"
 
 val munit = "org.scalameta" %% "munit" % "1.1.1" % Test
@@ -22,7 +22,7 @@ lazy val common = Seq(
 )
 
 lazy val root = (project in file("."))
-  .aggregate((Seq(core, pluginApi, ui, app) ++ plugins).map(Project.projectToRef): _*)
+  .aggregate((Seq(core, pluginApi, ui, app, kebabEditor) ++ plugins).map(Project.projectToRef): _*)
   .settings(
     name           := "xide",
     publish / skip := true,
@@ -83,7 +83,40 @@ lazy val terminalPlugin = plugin("terminal")
     ),
   )
 
-lazy val plugins = Seq(folderTreePlugin, logsPlugin, rcPlugin, rustFilePlugin, searchPlugin, settingsPlugin, terminalPlugin)
+lazy val kebabEditor = Project("kebab-editor", file("vendor/KebabEditor/editor"))
+  .settings(
+    crossPaths       := false,
+    exportJars       := true,
+    autoScalaLibrary := false,
+    publish / skip   := true,
+    target           := (ThisBuild / baseDirectory).value / "target" / "kebab-editor",
+    version          := Kebab.version((ThisBuild / baseDirectory).value / "vendor" / "KebabEditor"),
+
+    libraryDependencies ++= Seq(
+      "com.formdev"               % "flatlaf"                 % flatlafVersion,
+      "com.formdev"               % "flatlaf-extras"          % flatlafVersion,
+      "com.formdev"               % "flatlaf-intellij-themes" % flatlafVersion,
+      "com.fasterxml.jackson.core" % "jackson-databind"       % "2.20.0",
+      "com.google.guava"          % "guava"                   % "33.4.6-jre",
+      "org.jogamp.jogl"           % "jogl-all-main"           % "2.6.0",
+      "org.jogamp.gluegen"        % "gluegen-rt-main"         % "2.6.0",
+      "org.projectlombok"         % "lombok"                  % "1.18.48" % Provided,
+    ),
+
+    Compile / javacOptions ++= Seq("-encoding", "UTF-8", "-proc:full"),
+    Compile / doc / sources := Nil,
+    Test / unmanagedSourceDirectories   := Nil,
+    Test / unmanagedResourceDirectories := Nil,
+
+    Compile / unmanagedResources / excludeFilter := "application.properties",
+    Compile / resourceGenerators += Def.task {
+      Seq(Kebab.applicationProperties(baseDirectory.value, (Compile / resourceManaged).value, version.value))
+    }.taskValue,
+  )
+
+lazy val kebabPlugin = plugin("kebab").dependsOn(kebabEditor)
+
+lazy val plugins = Seq(folderTreePlugin, kebabPlugin, logsPlugin, rcPlugin, rustFilePlugin, searchPlugin, settingsPlugin, terminalPlugin)
 
 lazy val app = Project("xide-app", file("xide-app"))
   .dependsOn(core, ui)

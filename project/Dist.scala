@@ -12,7 +12,14 @@ object Dist {
   val syncDistLayout = taskKey[File]("Assembles dist/ with the app, libraries, plugins, launchers and bundled Temurin JDKs")
 
   val mainClass  = "org.xast.xide.app.Main"
-  val jvmOptions = Seq("-Dsun.java2d.opengl=true", "--enable-native-access=ALL-UNNAMED", "-Xms128m", "-Xmx1024m")
+  val jvmOptions = Seq(
+    "--enable-native-access=ALL-UNNAMED",
+    "--add-exports=java.base/java.lang=ALL-UNNAMED",
+    "--add-exports=java.desktop/sun.awt=ALL-UNNAMED",
+    "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED",
+    "-Xms128m",
+    "-Xmx1024m",
+  )
 
   private val jdkVersion = 25
   private val plugin     = "xide-.*-plugin-.*\\.jar".r

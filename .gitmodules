@@ -1,3 +1,3 @@
-[submodule "xbuild"]
-	path = xbuild
-	url = https://github.com/xast-platform/xbuild
+[submodule "vendor/KebabEditor"]
+	path = vendor/KebabEditor
+	url = https://github.com/Xast-Games/KebabEditor
