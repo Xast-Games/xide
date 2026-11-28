@@ -1,4 +1,4 @@
-package org.xast.xide.ui.components.code_panel.neo_editor
+package org.xast.xide.ui.editor
 
 import java.awt.{Cursor, Font, Graphics2D, Rectangle, Toolkit}
 import java.awt.datatransfer.{StringSelection, DataFlavor}
@@ -6,7 +6,7 @@ import javax.swing.Timer
 
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.|>
-import org.xast.xide.ui.components.code_panel.neo_editor.*
+import org.xast.xide.ui.editor.*
 
 import scala.swing.Component
 import scala.swing.event.UIElementResized

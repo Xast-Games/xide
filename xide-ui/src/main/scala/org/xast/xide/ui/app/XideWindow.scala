@@ -1,15 +1,13 @@
 package org.xast.xide.ui.app
 
-import java.awt.{BorderLayout, Color, Dimension, Insets}
-import java.awt.event.{WindowAdapter, WindowEvent}
-import javax.swing.{BorderFactory, Box, JDialog, JFrame, JMenu, JSplitPane, SwingUtilities, UIManager, WindowConstants}
+import java.awt.{Color, Dimension, Insets}
+import javax.swing.{JDialog, JFrame, UIManager, WindowConstants}
 
-import scala.swing.{BorderPanel, Component}
+import scala.swing.{BorderPanel, Button, Component, Frame, Menu, MenuBar, Orientation, SplitPane, Swing}
 
 import com.formdev.flatlaf.intellijthemes.materialthemeuilite.FlatMTGitHubDarkIJTheme
 
 import org.xast.xide.core.utils.{LucideIcon, discard}
-import org.xast.xide.ui.components.menu.{MenuBar, MenuButton, MenuItem}
 import org.xast.xide.ui.utils.XideStyle
 
 final class XideWindow(
@@ -18,56 +16,58 @@ final class XideWindow(
    bottomTabs: BottomTabs,
    menus: XideWindow.Menus,
    onClose: () => Unit,
-):
-
-   val frame: JFrame = new JFrame("Xide")
+) extends Frame:
 
    private val style = XideStyle.getCurrent()
+   private val borderColor = style.shiftAccent(-0.25f)
    private val sideBar = new BorderPanel
-   private val menuBar = new MenuBar(frame)
-   private val verticalSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, editorArea.peer, bottomTabs.peer)
-   private val horizontalSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sideBar.peer, verticalSplit)
-   private var sideBarWidth: Int = XideStyle.SIDEBAR_WIDTH
+   private var sideBarWidth = XideStyle.sideBarWidth
 
-   frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE)
-   frame.addWindowListener(new WindowAdapter:
-      override def windowClosing(e: WindowEvent): Unit = onClose()
+   private val verticalSplit = new SplitPane(Orientation.Horizontal, editorArea, bottomTabs):
+      resizeWeight     = 0.2
+      continuousLayout = false
+      border           = Swing.MatteBorder(0, 1, 0, 0, borderColor)
+
+   private val horizontalSplit = new SplitPane(Orientation.Vertical, sideBar, verticalSplit):
+      resizeWeight     = 0.75
+      continuousLayout = false
+      dividerLocation  = 0
+
+   private val barMenus = List(menus.file, menus.edit, CommandMenus.menu("View"), menus.plugins, CommandMenus.menu("Help"))
+
+   private val barButtons = List(
+      XideWindow.titleButton(LucideIcon.Hammer, "Build application"),
+      XideWindow.titleButton(LucideIcon.Play, "Run application", XideWindow.playColor),
+      XideWindow.titleButton(LucideIcon.SunMoon, "Change theme"),
+      XideWindow.titleButton(LucideIcon.EllipsisVertical, "More...", insets = Insets(8, 2, 8, 2)),
    )
-   frame.setSize(style.windowSize.width, style.windowSize.height)
-   frame.setLocationRelativeTo(null)
-   frame.setIconImage(style.favicon.getImage)
-   frame.setLayout(new BorderLayout())
 
-   discard(menuBar.add(menus.file))
-   discard(menuBar.add(menus.edit))
-   menuBar.addMenu("View", Array.empty[MenuItem])
-   discard(menuBar.add(menus.plugins))
-   menuBar.addMenu("Help", Array.empty[MenuItem])
-   discard(menuBar.add(Box.createGlue()))
-   discard(menuBar.add(new MenuButton(LucideIcon.Hammer, "Build application", () => ())))
-   discard(menuBar.add(new MenuButton(LucideIcon.Play, "Run application", MenuButton.PLAY_BUTTON, () => ())))
-   discard(menuBar.add(new MenuButton(LucideIcon.SunMoon, "Change theme", () => ())))
-   discard(menuBar.add(new MenuButton(LucideIcon.EllipsisVertical, "More...", new Insets(8, 2, 8, 2), () => ())))
+   title     = "Xide"
+   iconImage = style.favicon
+   menuBar   = new MenuBar:
+      font   = style.uiFont
+      border = Swing.MatteBorder(0, 0, 1, 0, borderColor)
 
-   verticalSplit.setResizeWeight(0.2)
-   verticalSplit.setContinuousLayout(false)
-   horizontalSplit.setResizeWeight(0.75)
-   horizontalSplit.setContinuousLayout(false)
-   horizontalSplit.setDividerLocation(0)
+      contents ++= barMenus
+      contents += Swing.HGlue
+      contents ++= barButtons
 
-   frame.add(horizontalSplit, BorderLayout.CENTER)
-   frame.add(toolStrip.peer, BorderLayout.WEST)
+   contents = new BorderPanel:
+      layout(horizontalSplit) = BorderPanel.Position.Center
+      layout(toolStrip)       = BorderPanel.Position.West
 
-   private val borderColor: Color = style.shiftAccent(-0.25f)
-   menuBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor))
-   verticalSplit.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderColor))
+   size = style.windowSize
+   centerOnScreen()
+   peer.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE)
 
-   def show(): Unit =
-      frame.setVisible(true)
+   override def closeOperation(): Unit = onClose()
 
-      SwingUtilities.invokeLater: () =>
-         discard(frame.getRootPane.requestFocusInWindow())
-         verticalSplit.setDividerLocation(verticalSplit.getHeight - XideStyle.BOTTOM_BAR_HEIGHT)
+   override def open(): Unit =
+      super.open()
+
+      Swing.onEDT:
+         discard(peer.getRootPane.requestFocusInWindow())
+         verticalSplit.dividerLocation = verticalSplit.size.height - XideStyle.bottomBarHeight
 
    def showSideBar(content: Option[Component]): Unit = content match
       case Some(component) =>
@@ -75,18 +75,20 @@ final class XideWindow(
          sideBar.revalidate()
          sideBar.repaint()
 
-         if horizontalSplit.getDividerLocation <= 1 then
-            horizontalSplit.setDividerLocation(sideBarWidth)
+         if horizontalSplit.dividerLocation <= 1 then
+            horizontalSplit.dividerLocation = sideBarWidth
 
       case None =>
-         if horizontalSplit.getDividerLocation > 1 then
-            sideBarWidth = horizontalSplit.getDividerLocation
+         if horizontalSplit.dividerLocation > 1 then
+            sideBarWidth = horizontalSplit.dividerLocation
 
-         horizontalSplit.setDividerLocation(0)
+         horizontalSplit.dividerLocation = 0
 
 object XideWindow:
 
-   final case class Menus(file: JMenu, edit: JMenu, plugins: JMenu)
+   final case class Menus(file: Menu, edit: Menu, plugins: Menu)
+
+   private val playColor = Color(0x87e449)
 
    def setupLookAndFeel(): Unit =
       JFrame.setDefaultLookAndFeelDecorated(true)
@@ -95,20 +97,32 @@ object XideWindow:
 
       val style = XideStyle.getCurrent()
       val defaults = List[(String, AnyRef)](
-         "TitlePane.iconSize"           -> new Dimension(XideStyle.ICON_WIDTH, XideStyle.ICON_HEIGHT),
-         "TitlePane.titleMargins"       -> new Insets(12, 12, 12, 12),
+         "TitlePane.iconSize"           -> Dimension(XideStyle.iconSize, XideStyle.iconSize),
+         "TitlePane.titleMargins"       -> Insets(12, 12, 12, 12),
          "TitlePane.font"               -> style.uiFont,
          "TabbedPane.tabHeight"         -> Integer.valueOf(36),
-         "TabbedPane.tabInsets"         -> new Insets(6, 14, 6, 14),
+         "TabbedPane.tabInsets"         -> Insets(6, 14, 6, 14),
          "TabbedPane.showTabSeparators" -> java.lang.Boolean.TRUE,
          "Component.focusWidth"         -> Integer.valueOf(3),
-         "Component.focusColor"         -> new Color(172, 108, 64, 172),
+         "Component.focusColor"         -> Color(172, 108, 64, 172),
          "FileChooser.font"             -> style.uiFont,
          "FileChooser.listFont"         -> style.uiFont,
          "FileChooser.textFont"         -> style.uiFont,
          "FileChooser.buttonFont"       -> style.uiFont,
          "FileChooser.labelFont"        -> style.uiFont,
-         "PopupMenu.borderInsets"       -> new Insets(6, 0, 6, 0),
+         "PopupMenu.borderInsets"       -> Insets(6, 0, 6, 0),
       )
 
       defaults.foreach((key, value) => discard(UIManager.put(key, value)))
+
+   private def titleButton(
+      lucide: LucideIcon,
+      hint: String,
+      color: Color = Color.LIGHT_GRAY,
+      insets: Insets = Insets(8, 8, 8, 8),
+   ): Button =
+      new Button:
+         icon       = lucide.icon(XideStyle.iconSize, color)
+         margin     = insets
+         background = XideStyle.darken(UIManager.getColor("TitlePane.background"), 0.1f)
+         tooltip    = hint

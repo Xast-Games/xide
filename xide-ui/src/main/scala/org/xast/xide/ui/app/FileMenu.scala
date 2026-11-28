@@ -1,31 +1,30 @@
 package org.xast.xide.ui.app
 
-import javax.swing.JMenu
+import scala.swing.Menu
 
 import org.xast.xide.core.app.AppEvent
-import org.xast.xide.core.utils.discard
 import org.xast.xide.core.workspace.RecentWorkspaces
 import org.xast.xide.ui.keymap.Keymap
 
 final class FileMenu(commands: AppCommands, keymap: Keymap, dispatch: AppEvent => Unit):
 
-   private val recentMenu: JMenu = CommandMenus.menu("Open recent")
+   private val recentMenu: Menu = CommandMenus.menu("Open recent")
 
-   val menu: JMenu = CommandMenus.menu("File")
+   val menu: Menu = CommandMenus.menu("File")
 
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.newFile))))
-   menu.addSeparator()
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.openFile))))
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.openFolder))))
-   discard(menu.add(recentMenu))
-   menu.addSeparator()
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.save))))
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.saveAll))))
-   menu.addSeparator()
-   discard(menu.add(CommandMenus.item(keymap.bound(commands.exit))))
+   menu.contents += CommandMenus.item(keymap.bound(commands.newFile))
+   menu.peer.addSeparator()
+   menu.contents += CommandMenus.item(keymap.bound(commands.openFile))
+   menu.contents += CommandMenus.item(keymap.bound(commands.openFolder))
+   menu.contents += recentMenu
+   menu.peer.addSeparator()
+   menu.contents += CommandMenus.item(keymap.bound(commands.save))
+   menu.contents += CommandMenus.item(keymap.bound(commands.saveAll))
+   menu.peer.addSeparator()
+   menu.contents += CommandMenus.item(keymap.bound(commands.exit))
 
    def showRecent(recent: RecentWorkspaces): Unit =
-      recentMenu.removeAll()
+      recentMenu.contents.clear()
 
       val workspaces = recent.items.flatMap(ws => ws.path.map(ws -> _))
 
@@ -37,13 +36,11 @@ final class FileMenu(commands: AppCommands, keymap: Keymap, dispatch: AppEvent =
          if index == 0 then
             keymap.bound(commands.openLatest).keys.foreach(CommandMenus.showKeys(item, _))
 
-         discard(recentMenu.add(item))
+         recentMenu.contents += item
       }
 
       if workspaces.isEmpty then
-         val empty = CommandMenus.plainItem("No recent workspaces")(())
-         empty.setEnabled(false)
-         discard(recentMenu.add(empty))
+         recentMenu.contents += CommandMenus.disabledItem("No recent workspaces")
       else
-         recentMenu.addSeparator()
-         discard(recentMenu.add(CommandMenus.plainItem("Clear recent workspaces")(dispatch(AppEvent.RecentCleared))))
+         recentMenu.peer.addSeparator()
+         recentMenu.contents += CommandMenus.plainItem("Clear recent workspaces")(dispatch(AppEvent.RecentCleared))

@@ -1,7 +1,7 @@
-package org.xast.xide.ui.components.code_panel.neo_editor
+package org.xast.xide.ui.editor
 
 import java.awt.event.KeyEvent
-import org.xast.xide.ui.components.code_panel.neo_editor.*
+import org.xast.xide.ui.editor.*
 import scala.swing.event.*
 import EditorAction as A
 

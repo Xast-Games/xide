@@ -33,7 +33,6 @@ dependencies {
     pluginProjects.forEach { runtimeOnly(project(it)) }
     
     implementation(libs.org.scala.lang.scala3.library)
-    testImplementation(libs.junit.junit)
 }
 
 description = "xide-app"

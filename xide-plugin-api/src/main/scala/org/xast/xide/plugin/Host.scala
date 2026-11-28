@@ -1,7 +1,8 @@
 package org.xast.xide.plugin
 
-import java.awt.Window
 import java.nio.file.Path
+
+import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.config.XideConfig

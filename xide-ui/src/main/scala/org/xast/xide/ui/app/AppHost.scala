@@ -1,9 +1,9 @@
 package org.xast.xide.ui.app
 
-import java.awt.Window
 import java.nio.file.Path
 
 import scala.collection.mutable
+import scala.swing.Window
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace

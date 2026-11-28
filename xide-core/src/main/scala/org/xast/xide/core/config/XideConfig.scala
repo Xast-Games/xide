@@ -14,19 +14,29 @@ final case class XideConfig(sections: Map[String, Map[String, ConfigField]]):
       this.section(section).get(name)
 
    def string(section: String, name: String): Option[String] =
-      field(section, name).map(_.value).collect { case ConfigValue.Text(value) => value }
+      field(section, name)
+         .map(_.value)
+         .collect { case ConfigValue.Text(value) => value }
 
    def boolean(section: String, name: String): Option[Boolean] =
-      field(section, name).map(_.value).collect { case ConfigValue.Bool(value) => value }
+      field(section, name)
+         .map(_.value)
+         .collect { case ConfigValue.Bool(value) => value }
 
    def int(section: String, name: String): Option[Long] =
-      field(section, name).map(_.value).collect { case ConfigValue.Integer(value) => value }
+      field(section, name)
+         .map(_.value)
+         .collect { case ConfigValue.Integer(value) => value }
 
    def float(section: String, name: String): Option[Double] =
-      field(section, name).map(_.value).collect { case ConfigValue.Real(value) => value }
+      field(section, name)
+         .map(_.value)
+         .collect { case ConfigValue.Real(value) => value }
 
    def strings(section: String, name: String): Option[List[String]] =
-      field(section, name).map(_.value).collect { case ConfigValue.Texts(values) => values }
+      field(section, name)
+         .map(_.value)
+         .collect { case ConfigValue.Texts(values) => values }
 
 final case class ConfigField(description: String, value: ConfigValue)
 

@@ -3,40 +3,39 @@ package org.xast.xide.ui.app
 import java.awt.event.KeyEvent.*
 import java.io.File
 import java.nio.file.Files
-import javax.swing.JFrame
+
+import scala.swing.{FileChooser, Window}
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel}
 import org.xast.xide.core.editor.Intent
 import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope}
-import org.xast.xide.ui.utils.FileChooser
-import org.xast.xide.ui.utils.FileChooser.FileChooserMode
 
 final class AppCommands(
    dispatch: AppEvent => Unit,
    model: () => AppModel,
-   frame: () => Option[JFrame],
+   window: () => Option[Window],
 ):
 
    val newFile: Command = Command(
       id    = CommandId("xide.newFile"),
       title = "New file...",
       keys  = Some(Keys.ctrl(VK_N)),
-      run   = () => choose(FileChooserMode.FILES, save = true)(fileChosen),
+      run   = () => choose(FileChooser.SelectionMode.FilesOnly, save = true)(fileChosen),
    )
 
    val openFile: Command = Command(
       id    = CommandId("xide.openFile"),
       title = "Open file...",
       keys  = Some(Keys.ctrl(VK_O)),
-      run   = () => choose(FileChooserMode.FILES, save = false)(fileChosen),
+      run   = () => choose(FileChooser.SelectionMode.FilesOnly, save = false)(fileChosen),
    )
 
    val openFolder: Command = Command(
       id    = CommandId("xide.openFolder"),
       title = "Open folder...",
       keys  = Some(Keys.ctrlShift(VK_O)),
-      run   = () => choose(FileChooserMode.DIRS, save = false)(folderChosen),
+      run   = () => choose(FileChooser.SelectionMode.DirectoriesOnly, save = false)(folderChosen),
    )
 
    val openLatest: Command = Command(
@@ -166,11 +165,12 @@ final class AppCommands(
    private def folderChosen(dir: File): AppEvent =
       AppEvent.FolderChosen(Workspace.normalize(dir.toPath))
 
-   private def choose(mode: FileChooserMode, save: Boolean)(toEvent: File => AppEvent): Unit =
-      val chooser = new FileChooser(mode)
-      val owner = frame().orNull
+   private def choose(mode: FileChooser.SelectionMode.Value, save: Boolean)(toEvent: File => AppEvent): Unit =
+      val chooser = new FileChooser:
+         fileSelectionMode = mode
 
-      if save then
-         chooser.save(owner, file => dispatch(toEvent(file)))
-      else
-         chooser.open(owner, file => dispatch(toEvent(file)))
+      val owner = window().orNull
+      val result = if save then chooser.showSaveDialog(owner) else chooser.showOpenDialog(owner)
+
+      if result == FileChooser.Result.Approve then
+         dispatch(toEvent(chooser.selectedFile))

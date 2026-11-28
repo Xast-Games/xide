@@ -1,8 +1,6 @@
 package org.xast.xide.ui.app
 
-import javax.swing.BorderFactory
-
-import scala.swing.{Component, Label, TabbedPane}
+import scala.swing.{Component, Label, Swing, TabbedPane}
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
@@ -14,7 +12,7 @@ final class BottomTabs extends TabbedPane:
    private val style = XideStyle.getCurrent()
 
    font = style.uiFont
-   border = BorderFactory.createMatteBorder(1, 0, 0, 0, style.shiftAccent(-0.25f))
+   border = Swing.MatteBorder(1, 0, 0, 0, style.shiftAccent(-0.25f))
 
    def open(tabs: List[BottomTab], host: XideHost): Unit =
       tabs.foreach: tab =>

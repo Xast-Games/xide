@@ -89,7 +89,7 @@ private final class Connector(process: PtyProcess) extends ProcessTtyConnector(p
 
 private final class ThemedSettings extends DefaultSettingsProvider:
 
-   override def getTerminalFont: Font = XideStyle.getCurrent.codeFont.deriveFont(17f)
+   override def getTerminalFont: Font = XideStyle.getCurrent().codeFont.deriveFont(17f)
 
    override def getTerminalFontSize: Float = 16f
 

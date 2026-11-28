@@ -1,9 +1,8 @@
 package org.xast.xide.ui.app
 
-import java.awt.Window
 import java.nio.file.{Files, Path}
-import javax.swing.{JOptionPane, SwingUtilities}
 
+import scala.swing.{Dialog, Swing, Window}
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.app.{AppEffect, AppEvent, Answer}
@@ -40,7 +39,7 @@ final class AppEffects(
          sessions.close(id)
 
       case AppEffect.AskUnsaved(tab, file) =>
-         SwingUtilities.invokeLater(() => dispatch(AppEvent.UnsavedAnswered(tab, ask(file))))
+         Swing.onEDT(dispatch(AppEvent.UnsavedAnswered(tab, ask(file))))
 
       case AppEffect.SaveRecent(recent) =>
          recentStore.save(recent)
@@ -52,22 +51,20 @@ final class AppEffects(
          exit()
 
    private def ask(file: Path): Answer =
-      val options: Array[AnyRef] = Array("Save", "Don't save", "Cancel")
-
       try
-         JOptionPane.showOptionDialog(
-            window().orNull,
-            s"Do you want to save the changes to ${file.getFileName}?",
-            "Unsaved changes",
-            JOptionPane.YES_NO_CANCEL_OPTION,
-            JOptionPane.WARNING_MESSAGE,
-            null,
-            options,
-            options(0),
+         Dialog.showOptions(
+            parent      = window().orNull,
+            message     = s"Do you want to save the changes to ${file.getFileName}?",
+            title       = "Unsaved changes",
+            optionType  = Dialog.Options.YesNoCancel,
+            messageType = Dialog.Message.Warning,
+            icon        = null,
+            entries     = List("Save", "Don't save", "Cancel"),
+            initial     = 0,
          ) match
-            case 0 => Answer.Save
-            case 1 => Answer.Discard
-            case _ => Answer.Cancel
+            case Dialog.Result.Yes => Answer.Save
+            case Dialog.Result.No  => Answer.Discard
+            case _                 => Answer.Cancel
       catch
          case NonFatal(e) =>
             Log.error("Cannot ask about unsaved changes", e)

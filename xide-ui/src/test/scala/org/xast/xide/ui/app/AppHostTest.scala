@@ -1,9 +1,9 @@
 package org.xast.xide.ui.app
 
-import java.awt.Frame
 import java.nio.file.Path
 
 import scala.collection.mutable
+import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel, Tab, TabId}
@@ -23,7 +23,7 @@ class AppHostTest extends munit.FunSuite:
    private val blank = AppModel(Workspace.Blank, RecentWorkspaces.empty)
 
    private def host(model: AppModel = blank, sent: mutable.ListBuffer[AppEvent] = mutable.ListBuffer.empty): AppHost =
-      AppHost(() => null.asInstanceOf[Frame], XideConfig.empty, () => model, EditorSessions(Nil, nothing), sent += _)
+      AppHost(() => null.asInstanceOf[Window], XideConfig.empty, () => model, EditorSessions(Nil, List(nothing)), sent += _)
 
    test("workspace listeners hear only real changes and stop after close"):
       val app = host()

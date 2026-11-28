@@ -17,8 +17,18 @@ object LogsView:
     val levelColumnWidth = 90
     val rowPadding       = 6
 
-class LogsView extends javax.swing.JPanel, Reactor:
+class LogsView extends BorderPanel:
     import LogsView.*
+
+    override lazy val peer: javax.swing.JPanel & SuperMixin = new javax.swing.JPanel(BorderLayout(0, 6)) with SuperMixin:
+        override def addNotify(): Unit =
+            super.addNotify()
+            service.addListener(logListener)
+            refresh()
+
+        override def removeNotify(): Unit =
+            service.removeListener(logListener)
+            super.removeNotify()
 
     if !SwingUtilities.isEventDispatchThread then
         throw IllegalStateException("Create LogsView on the Swing EDT")
@@ -42,12 +52,10 @@ class LogsView extends javax.swing.JPanel, Reactor:
 
     private val clearButton = Button("Clear")(())
 
-    setLayout(BorderLayout(0, 6))
+    private val style = XideStyle.getCurrent()
 
-    private val style = XideStyle.getCurrent
-
-    add(buildToolbar(style.uiFont).peer, BorderLayout.NORTH)
-    add(ScrollPane(configureTable(style.uiFont)).peer, BorderLayout.CENTER)
+    layout(buildToolbar(style.uiFont))               = BorderPanel.Position.North
+    layout(ScrollPane(configureTable(style.uiFont))) = BorderPanel.Position.Center
 
     listenTo(levelFilter.selection, clearButton)
 
@@ -55,15 +63,6 @@ class LogsView extends javax.swing.JPanel, Reactor:
         case SelectionChanged(`levelFilter`) => filterByLevel(levelFilter.selection.item)
         case ButtonClicked(`clearButton`)    => service.clear()
     }
-
-    override def addNotify(): Unit =
-        super.addNotify()
-        service.addListener(logListener)
-        refresh()
-
-    override def removeNotify(): Unit =
-        service.removeListener(logListener)
-        super.removeNotify()
 
     private def buildToolbar(font: Font): FlowPanel =
         val toolbar = new FlowPanel(FlowPanel.Alignment.Leading)(

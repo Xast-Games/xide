@@ -1,14 +1,13 @@
 package org.xast.xide.ui.app
 
-import javax.swing.JMenu
+import scala.swing.Menu
 
-import org.xast.xide.core.utils.discard
 import org.xast.xide.plugin.{Contribution, XidePlugin}
 import org.xast.xide.ui.keymap.Keymap
 
 object PluginsMenu:
 
-   def build(plugins: List[XidePlugin], keymap: Keymap): JMenu =
+   def build(plugins: List[XidePlugin], keymap: Keymap): Menu =
       val menu = CommandMenus.menu("Plugins")
 
       val withMenus = plugins.flatMap: plugin =>
@@ -16,11 +15,9 @@ object PluginsMenu:
          Option.when(entries.nonEmpty)(plugin -> entries)
 
       withMenus.foreach: (plugin, entries) =>
-         discard(menu.add(CommandMenus.fill(CommandMenus.menu(plugin.name), entries, keymap)))
+         menu.contents += CommandMenus.fill(CommandMenus.menu(plugin.name), entries, keymap)
 
       if withMenus.isEmpty then
-         val empty = CommandMenus.plainItem("No plugin commands")(())
-         empty.setEnabled(false)
-         discard(menu.add(empty))
+         menu.contents += CommandMenus.disabledItem("No plugin commands")
 
       menu

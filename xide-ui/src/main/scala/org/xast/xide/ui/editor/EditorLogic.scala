@@ -1,6 +1,6 @@
-package org.xast.xide.ui.components.code_panel.neo_editor
+package org.xast.xide.ui.editor
 
-import org.xast.xide.ui.components.code_panel.neo_editor.EditorAction.*
+import org.xast.xide.ui.editor.EditorAction.*
 import org.xast.xide.core.utils.*
 
 type Effectful[T] = (T, List[Effect])

@@ -7,7 +7,6 @@ import scala.swing.{BorderPanel, Component}
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
 import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession}
-import org.xast.xide.ui.components.code_panel.neo_editor.{EditorAction, EditorComponent, EditorStatus}
 
 final class TextEditorSession private (
    file: Path,
@@ -59,7 +58,11 @@ object TextEditorSession:
 
 object TextEditorProvider extends EditorProvider:
 
-   override def claim(file: Path): Claim = Claim.Edit
+   override def claim(file: Path): Claim =
+      if Files.isRegularFile(file) && TextFile.isBinary(file) then 
+         Claim.No 
+      else 
+         Claim.Edit
 
    override def open(file: Path, host: EditorHost): Either[EditorError, EditorSession] =
       TextEditorSession.open(file, host)

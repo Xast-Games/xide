@@ -2,40 +2,47 @@ package org.xast.xide.folder_tree_plugin
 
 import java.nio.file.Path
 
-import scala.swing.{BorderPanel, Component, ScrollPane, Swing}
+import scala.swing.{BorderPanel, ScrollPane, Swing}
 
 import org.xast.xide.plugin.XideHost
-import org.xast.xide.ui.components.CenteredLabel
+import org.xast.xide.ui.components.{CenteredLabel, Tree}
 
 final class FolderTreePanel(host: XideHost) extends BorderPanel:
 
    private var directory: Option[Path] = None
    private var watcher: Option[DirectoryWatcher] = None
+   private var tree: Option[FolderTree] = None
+
+   reactions += {
+      case FolderTree.Opened(_, file) => 
+         host.openFile(file.toPath)
+
+      case Tree.Expanded(_, node: FileNode) => 
+         watcher.foreach(_.register(node.file.toPath))
+   }
 
    show(host.workspace.directory)
-   val _ = host.onWorkspaceChanged(workspace => if workspace.directory != directory then show(workspace.directory))
+   
+   val _ = host.onWorkspaceChanged(workspace => 
+      if workspace.directory != directory then 
+         show(workspace.directory)
+   )
 
    private def show(dir: Option[Path]): Unit =
       watcher.foreach(_.close())
+      tree.foreach(deafTo(_))
       directory = dir
 
-      val content = dir match
-         case Some(dir) =>
-            val model = FolderTreeModel(dir.toFile)
+      val models = dir.map(dir => dir -> FolderTreeModel(dir.toFile))
 
-            watcher = DirectoryWatcher.start(dir, changed => Swing.onEDT(changed.foreach(model.refreshDirectory)))
+      watcher = models.flatMap: (dir, model) =>
+         DirectoryWatcher.start(dir, changed => Swing.onEDT(changed.foreach(model.refreshDirectory)))
 
-            FolderTree(
-               model,
-               open     = file => host.openFile(file.toPath),
-               expanded = folder => watcher.foreach(_.register(folder.toPath)),
-            )
+      tree = models.map((_, model) => FolderTree(model))
+      tree.foreach(listenTo(_))
 
-         case None =>
-            watcher = None
-            CenteredLabel("No workspace opened", 100, 18f)
-
-      val scroll = new ScrollPane(Component.wrap(content)):
+      val content = tree.getOrElse(CenteredLabel("No workspace opened", 100, 18f))
+      val scroll = new ScrollPane(content):
          border = Swing.EmptyBorder(16, 12, 8, 8)
 
       layout(scroll) = BorderPanel.Position.Center

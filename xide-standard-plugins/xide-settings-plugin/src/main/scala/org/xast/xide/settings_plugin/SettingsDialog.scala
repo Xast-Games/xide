@@ -1,12 +1,14 @@
 package org.xast.xide.settings_plugin
 
-import java.awt.{BorderLayout, Dialog, Window}
-import javax.swing.{JDialog, JLabel}
+import java.awt.Dimension
 
-class SettingsDialog(owner: Window) extends JDialog(owner, "Settings", Dialog.ModalityType.APPLICATION_MODAL):
+import scala.swing.{Dialog, Label, Window}
 
-   setSize(700, 500)
+class SettingsDialog(owner: Window) extends Dialog(owner):
+
+   title    = "Settings"
+   modal    = true
+   contents = new Label("Settings go here")
+   size     = Dimension(700, 500)
+
    setLocationRelativeTo(owner)
-   setLayout(new BorderLayout())
-
-   add(new JLabel("Settings go here"), BorderLayout.CENTER)

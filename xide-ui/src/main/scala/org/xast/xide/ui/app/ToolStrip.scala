@@ -1,9 +1,8 @@
 package org.xast.xide.ui.app
 
 import java.awt.{Color, Insets}
-import javax.swing.BorderFactory
 
-import scala.swing.{BorderPanel, BoxPanel, Button, Orientation}
+import scala.swing.{BorderPanel, BoxPanel, Button, Orientation, Swing}
 
 import org.xast.xide.plugin.{SideBarTool, ToolPlacement}
 import org.xast.xide.ui.utils.XideStyle
@@ -24,10 +23,10 @@ final class ToolStrip(
    private val inner = new BorderPanel:
       layout(top) = BorderPanel.Position.North
       layout(bottom) = BorderPanel.Position.South
-      border = BorderFactory.createEmptyBorder(2, 2, 2, 2)
+      border = Swing.EmptyBorder(2, 2, 2, 2)
 
    layout(inner) = BorderPanel.Position.West
-   border = BorderFactory.createMatteBorder(0, 0, 0, 1, style.shiftAccent(-0.25f))
+   border = Swing.MatteBorder(0, 0, 0, 1, style.shiftAccent(-0.25f))
 
    private def button(tool: SideBarTool): Button =
       val button = Button("")(onClick(tool))

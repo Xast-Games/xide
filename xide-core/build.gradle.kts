@@ -14,7 +14,6 @@ dependencies {
     api(libs.com.formdev.flatlaf)
     api(libs.com.formdev.flatlaf.extras)
     api(libs.org.scala.lang.scala3.library)
-    testImplementation(libs.junit.junit)
     testImplementation(libs.munit)
 }
 

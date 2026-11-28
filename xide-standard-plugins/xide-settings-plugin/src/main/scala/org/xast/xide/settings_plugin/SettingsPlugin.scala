@@ -15,7 +15,7 @@ class SettingsPlugin extends XidePlugin:
          id        = ToolId("settings"),
          title     = "Settings",
          icon      = LucideIcon.Cog,
-         kind      = ToolKind.Action(host => SettingsDialog(host.window).setVisible(true)),
+         kind      = ToolKind.Action(host => SettingsDialog(host.window).open()),
          placement = ToolPlacement.Bottom,
       ))
    )

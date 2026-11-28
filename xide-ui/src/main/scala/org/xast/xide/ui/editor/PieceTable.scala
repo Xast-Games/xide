@@ -1,4 +1,4 @@
-package org.xast.xide.ui.components.code_panel.neo_editor
+package org.xast.xide.ui.editor
 
 import scala.collection.mutable.ArrayBuffer
 import scala.util.boundary

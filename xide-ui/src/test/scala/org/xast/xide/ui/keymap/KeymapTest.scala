@@ -1,6 +1,8 @@
 package org.xast.xide.ui.keymap
 
-import javax.swing.{JTextField, KeyStroke}
+import javax.swing.KeyStroke
+
+import scala.swing.TextField
 
 import org.xast.xide.core.config.XideConfig
 import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope}
@@ -66,15 +68,15 @@ class KeymapTest extends munit.FunSuite:
       assertEquals(resolved(map, "control S", nowhere.copy(textField = true)), None)
 
    test("text fields want typing and their bindings, not the rest"):
-      val field = JTextField()
-      assert(TextFields.wants(field, key("A")))
-      assert(TextFields.wants(field, key("DELETE")))
-      assert(TextFields.wants(field, key("control C")))
-      assert(!TextFields.wants(field, key("control S")))
+      val field = TextField()
+      assert(TextFields.wants(field.peer, key("A")))
+      assert(TextFields.wants(field.peer, key("DELETE")))
+      assert(TextFields.wants(field.peer, key("control C")))
+      assert(!TextFields.wants(field.peer, key("control S")))
 
-      field.setEditable(false)
-      assert(!TextFields.wants(field, key("A")))
-      assert(TextFields.wants(field, key("control C")))
+      field.editable = false
+      assert(!TextFields.wants(field.peer, key("A")))
+      assert(TextFields.wants(field.peer, key("control C")))
 
    test("a disabled command leaves the key to the component"):
       val (map, _) = keymap(command("xide.saveAll", "control shift S", enabled = false))

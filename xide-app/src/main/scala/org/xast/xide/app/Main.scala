@@ -1,6 +1,6 @@
 package org.xast.xide.app
 
-import javax.swing.SwingUtilities
+import scala.swing.Swing
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.config.{XideConfig, XideConfigStore}
@@ -12,7 +12,7 @@ import org.xast.xide.ui.utils.XideStyle
 
 object Main:
 
-   def main(args: Array[String]): Unit = SwingUtilities.invokeLater: () =>
+   def main(args: Array[String]): Unit = Swing.onEDT:
       XideStyle.setCurrent(XideStyle.defaultStyle)
       XideWindow.setupLookAndFeel()
 

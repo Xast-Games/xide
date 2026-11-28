@@ -13,7 +13,7 @@ import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
 import org.xast.xide.plugin.{Contribution, EditorSession, SideBarTool, ToolKind, XideHost, XidePlugin}
-import org.xast.xide.ui.editor.TextEditorProvider
+import org.xast.xide.ui.editor.{BinaryFileProvider, TextEditorProvider}
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
 
 final class XideApp(
@@ -27,7 +27,7 @@ final class XideApp(
    )
 
    private val contributions = plugins.flatMap(_.contributions)
-   private val commands: AppCommands = AppCommands(dispatch, () => runtime.model, () => Some(window.frame))
+   private val commands: AppCommands = AppCommands(dispatch, () => runtime.model, () => Some(window))
    private val overrides = KeymapConfig.overrides(config)
 
    private val keymap: Keymap = withProblems(
@@ -39,10 +39,10 @@ final class XideApp(
 
    private val sessions = EditorSessions(
       contributions.collect { case Contribution.FileType(provider) => provider },
-      TextEditorProvider,
+      List(TextEditorProvider, BinaryFileProvider),
    )
 
-   private val host: AppHost = AppHost(() => window.frame, config, () => runtime.model, sessions, dispatch)
+   private val host: AppHost = AppHost(() => window, config, () => runtime.model, sessions, dispatch)
    private val tools = uniqueTools(contributions.collect { case Contribution.Tool(tool) => tool })
    private val toolPanels = mutable.Map.empty[ToolId, swing.Component]
 
@@ -62,7 +62,7 @@ final class XideApp(
       onClose    = () => dispatch(AppEvent.QuitRequested),
    )
 
-   private val effects = AppEffects(sessions, recentStore, () => Some(window.frame), () => System.exit(0))
+   private val effects = AppEffects(sessions, recentStore, () => Some(window), () => System.exit(0))
 
    private val runtime: Runtime[AppModel, AppEvent, AppEffect] = Runtime(
       initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id)),
@@ -78,14 +78,14 @@ final class XideApp(
 
    KeyboardFocusManager.getCurrentKeyboardFocusManager.addKeyEventDispatcher(
       KeymapDispatcher(
-         window = () => Some(window.frame),
+         window = () => Some(window.peer),
          keymap = () => keymap,
          editor = () => activeSession.map(_.component.peer: Component),
       )
    )
 
    def start(): Unit =
-      window.show()
+      window.open()
       runtime.start()
 
    def dispatch(event: AppEvent): Unit =

@@ -11,8 +11,9 @@ object KeymapConfig:
    final val section: String = "keymap"
 
    def overrides(config: XideConfig): Map[CommandId, Option[KeyStroke]] =
-      config.section(section).flatMap((id, field) =>
-         field.value match
+      config
+         .section(section)
+         .flatMap((id, field) => field.value match
             case ConfigValue.Text(text) if text.isBlank =>
                Some(CommandId(id) -> None)
 
@@ -27,4 +28,4 @@ object KeymapConfig:
             case _ =>
                Log.error(s"Keymap: the value for `$id` must be a string like \"control shift S\"")
                None
-      )
+         )
