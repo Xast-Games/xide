@@ -6,7 +6,7 @@ import scala.concurrent.{ExecutionContext, Future}
 import scala.swing.{BorderPanel, Component, Swing}
 import scala.util.Try
 
-import org.xast.kebab.embed.ModelPreview
+import org.xast.kebab.embed.Embedding
 import org.xast.xide.core.log.Log
 import org.xast.xide.ui.components.CenteredLabel
 
@@ -23,6 +23,9 @@ final class LoadingPanel(file: Path) extends BorderPanel:
 
    def failed(error: Throwable): Unit =
       Log.error(s"Cannot open `$file`", error)
+      showError(error)
+
+   def showError(error: Throwable): Unit =
       show(CenteredLabel(s"Cannot open $name: ${Loading.escape(String.valueOf(error.getMessage))}", 480, 16f))
 
 object Loading:
@@ -31,7 +34,7 @@ object Loading:
       given ExecutionContext = ExecutionContext.global
 
       Future:
-         ModelPreview.prepare()
+         Embedding.prepare()
          work
       .onComplete(result => Swing.onEDT(done(result)))
 

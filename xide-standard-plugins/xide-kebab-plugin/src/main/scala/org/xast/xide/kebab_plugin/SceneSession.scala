@@ -14,12 +14,15 @@ final class SceneSession(file: Path, host: EditorHost) extends EditorSession:
 
    private val panel = LoadingPanel(file)
    private val outlinerPanel = LoadingPanel(file)
+   private val inspectorPanel = LoadingPanel(file)
    private var scene: Option[KebabSession] = None
    private var closed = false
 
    override val component: Component = panel
 
    val outliner: Component = outlinerPanel
+
+   val inspector: Component = inspectorPanel
 
    private val kebabHost = new KebabSession.Host:
       override def dirtyChanged(dirty: Boolean): Unit = host.dirtyChanged(dirty)
@@ -33,10 +36,12 @@ final class SceneSession(file: Path, host: EditorHost) extends EditorSession:
          scene = Some(opened)
          panel.show(Component.wrap(opened.component()))
          outlinerPanel.show(Component.wrap(opened.outliner()))
+         inspectorPanel.show(Component.wrap(opened.inspector()))
 
       case Failure(error) =>
          panel.failed(error)
-         outlinerPanel.failed(error)
+         outlinerPanel.showError(error)
+         inspectorPanel.showError(error)
 
    override def dirty: Boolean = scene.exists(_.isDirty)
 

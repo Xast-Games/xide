@@ -16,6 +16,7 @@ enum LucideIcon(val fileName: String):
    case File extends LucideIcon("file")
    case FileX extends LucideIcon("file-x")
    case ListTree extends LucideIcon("list-tree")
+   case SlidersHorizontal extends LucideIcon("sliders-horizontal")
    case Folder extends LucideIcon("folder")
    case Package extends LucideIcon("package")
    case Parentheses extends LucideIcon("parentheses")

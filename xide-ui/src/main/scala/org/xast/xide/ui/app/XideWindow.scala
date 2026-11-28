@@ -78,6 +78,9 @@ final class XideWindow(
          if horizontalSplit.dividerLocation <= 1 then
             horizontalSplit.dividerLocation = sideBarWidth
 
+         if horizontalSplit.dividerLocation < component.minimumSize.width then
+            horizontalSplit.dividerLocation = component.minimumSize.width
+
       case None =>
          if horizontalSplit.dividerLocation > 1 then
             sideBarWidth = horizontalSplit.dividerLocation
@@ -91,11 +94,14 @@ object XideWindow:
    private val playColor = Color(0x87e449)
 
    def setupLookAndFeel(): Unit =
+      val style = XideStyle.getCurrent()
+
       JFrame.setDefaultLookAndFeelDecorated(true)
       JDialog.setDefaultLookAndFeelDecorated(true)
+      discard(UIManager.put("defaultFont", style.uiFont))
+      discard(UIManager.put("monospaced.font", style.codeFont))
       discard(FlatMTGitHubDarkIJTheme.setup())
 
-      val style = XideStyle.getCurrent()
       val defaults = List[(String, AnyRef)](
          "TitlePane.iconSize"           -> Dimension(XideStyle.iconSize, XideStyle.iconSize),
          "TitlePane.titleMargins"       -> Insets(12, 12, 12, 12),
