@@ -23,7 +23,9 @@ class EditorSessionsTest extends munit.FunSuite:
          override def claim(file: Path): Claim = answer
          override def open(file: Path, host: EditorHost): Either[EditorError, EditorSession] = Right(Named(name))
 
-   private val host: EditorHost = _ => ()
+   private val host: EditorHost = new EditorHost:
+      override def dirtyChanged(dirty: Boolean): Unit = ()
+      override def openFile(file: Path): Unit = ()
 
    private val dir = FunFixture[Path](
       setup    = _ => Files.createTempDirectory("xide"),

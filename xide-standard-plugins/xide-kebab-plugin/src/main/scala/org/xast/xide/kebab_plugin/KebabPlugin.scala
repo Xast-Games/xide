@@ -3,8 +3,10 @@ package org.xast.xide.kebab_plugin
 import scala.util.control.NonFatal
 
 import org.xast.kebab.embed.ModelPreview
+import org.xast.xide.core.app.ToolId
 import org.xast.xide.core.log.Log
-import org.xast.xide.plugin.{Contribution, PluginId, XidePlugin}
+import org.xast.xide.core.utils.LucideIcon
+import org.xast.xide.plugin.{Contribution, PluginId, SideBarTool, ToolKind, XidePlugin}
 
 class KebabPlugin extends XidePlugin:
 
@@ -17,7 +19,15 @@ class KebabPlugin extends XidePlugin:
    override def name: String = "Kebab"
 
    override def contributions: List[Contribution] = List(
-      Contribution.FileType(ModelPreviewProvider)
+      Contribution.FileType(SceneProvider),
+      Contribution.FileType(ModelPreviewProvider),
+      Contribution.Tool(SideBarTool(
+         id    = ToolId("kebab-outliner"),
+         title = "Outliner",
+         icon  = LucideIcon.ListTree,
+         kind  = ToolKind.Panel(host => OutlinerPanel(host)),
+         order = 3,
+      )),
    )
 
    private def prepare(): Unit =

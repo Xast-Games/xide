@@ -17,6 +17,7 @@ trait EditorSession extends AutoCloseable:
 
 trait EditorHost:
    def dirtyChanged(dirty: Boolean): Unit
+   def openFile(file: Path): Unit
 
 enum Claim:
    case No

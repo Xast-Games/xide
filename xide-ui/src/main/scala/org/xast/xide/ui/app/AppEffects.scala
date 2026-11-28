@@ -5,6 +5,7 @@ import java.nio.file.{Files, Path}
 import scala.swing.{Dialog, Swing, Window}
 import scala.util.control.NonFatal
 
+import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEffect, AppEvent, Answer}
 import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
@@ -21,7 +22,9 @@ final class AppEffects(
    def run(effect: AppEffect, dispatch: AppEvent => Unit): Unit = effect match
       case AppEffect.OpenSession(id, file) =>
          val onDisk = Files.exists(file)
-         val host: EditorHost = dirty => dispatch(AppEvent.DirtyChanged(id, dirty))
+         val host: EditorHost = new EditorHost:
+            override def dirtyChanged(dirty: Boolean): Unit = dispatch(AppEvent.DirtyChanged(id, dirty))
+            override def openFile(file: Path): Unit = dispatch(AppEvent.OpenFile(Workspace.normalize(file)))
 
          sessions.open(id, file, host) match
             case Right(_)    => dispatch(AppEvent.SessionOpened(id, onDisk))
