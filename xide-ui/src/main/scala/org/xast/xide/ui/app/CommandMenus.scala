@@ -5,7 +5,7 @@ import javax.swing.event.{MenuEvent, MenuListener}
 
 import scala.swing.{Action, Menu, MenuItem}
 
-import org.xast.xide.plugin.{Command, MenuEntry}
+import org.xast.xide.plugin.{Command, MenuEntry, XideHost}
 import org.xast.xide.ui.keymap.Keymap
 import org.xast.xide.ui.utils.XideStyle
 
@@ -23,8 +23,8 @@ object CommandMenus:
 
       menu
 
-   def item(command: Command): MenuItem =
-      CommandItem(command)
+   def item(command: Command, host: XideHost): MenuItem =
+      CommandItem(command, host)
 
    def plainItem(title: String)(action: => Unit): MenuItem =
       val item = new MenuItem(Action(title)(action))
@@ -40,25 +40,25 @@ object CommandMenus:
       item.peer.setAccelerator(stroke)
       item.peer.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(stroke, "none")
 
-   def fill(menu: Menu, entries: List[MenuEntry], keymap: Keymap): Menu =
+   def fill(menu: Menu, entries: List[MenuEntry], keymap: Keymap, host: XideHost): Menu =
       entries.foreach:
          case MenuEntry.Item(command) =>
-            menu.contents += item(keymap.bound(command))
+            menu.contents += item(keymap.bound(command), host)
 
          case MenuEntry.Separator =>
             menu.peer.addSeparator()
 
          case MenuEntry.Submenu(title, children) =>
-            menu.contents += fill(this.menu(title), children, keymap)
+            menu.contents += fill(this.menu(title), children, keymap, host)
 
       menu
 
    private def refresh(menu: Menu): Unit =
       menu.contents.foreach:
-         case item: CommandItem => item.enabled = Keymap.isEnabled(item.command)
+         case item: CommandItem => item.enabled = Keymap.isEnabled(item.command, item.host)
          case _                 => ()
 
-private final class CommandItem(val command: Command) extends MenuItem(Action(command.title)(Keymap.run(command))):
+private final class CommandItem(val command: Command, val host: XideHost) extends MenuItem(Action(command.title)(Keymap.run(command, host))):
 
    font = XideStyle.getCurrent().uiFont
    command.keys.foreach(CommandMenus.showKeys(this, _))

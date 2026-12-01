@@ -14,7 +14,12 @@ final class ScenePanel(host: XideHost, part: SceneSession => Component) extends 
    discard(host.onActiveEditorChanged(show))
 
    private def show(active: Option[ActiveEditor]): Unit =
-      val content = active.map(_.session).collect { case scene: SceneSession => part(scene) }.getOrElse(empty)
+      val content = active
+         .map(_.session)
+         .collect { 
+            case scene: SceneSession => part(scene) 
+         }
+         .getOrElse(empty)
 
       layout(content) = BorderPanel.Position.Center
       revalidate()

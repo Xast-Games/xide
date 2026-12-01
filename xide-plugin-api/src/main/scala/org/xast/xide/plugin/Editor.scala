@@ -12,6 +12,7 @@ trait EditorProvider:
 
 trait EditorSession extends AutoCloseable:
    def component: Component
+   def panels: List[Component] = Nil
    def dirty: Boolean
    def handle(intent: Intent): Either[EditorError, Unit]
 

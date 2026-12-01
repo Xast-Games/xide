@@ -5,7 +5,7 @@ import javax.swing.KeyStroke
 import scala.swing.TextField
 
 import org.xast.xide.core.config.XideConfig
-import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope}
+import org.xast.xide.plugin.{Command, CommandId, Keys, MenuEntry, Scope, Subscription, XideHost}
 
 class KeymapTest extends munit.FunSuite:
 
@@ -17,16 +17,31 @@ class KeymapTest extends munit.FunSuite:
       scope: Scope = Scope.Global,
       enabled: Boolean = true,
    ): Command =
-      Command(CommandId(id), id, Keys.parse(keys), scope, () => enabled, () => ())
+      Command(CommandId(id), id, Keys.parse(keys), scope, _ => enabled, _ => ())
 
    private def keymap(commands: Command*): (Keymap, List[String]) =
       Keymap.empty.add(commands.toList, Map.empty)
+
+   private val host: XideHost = new XideHost:
+      override def window = ???
+      override def config = ???
+      override def workspace = ???
+      override def onWorkspaceChanged(listener: org.xast.xide.core.Workspace => Unit): Subscription = ???
+      override def activeEditor = None
+      override def onActiveEditorChanged(listener: Option[org.xast.xide.plugin.ActiveEditor] => Unit): Subscription = ???
+      override def openFile(file: java.nio.file.Path): Unit = ()
 
    private val nowhere = Focus(textField = false, inEditor = false)
    private val inEditor = nowhere.copy(inEditor = true)
 
    private def resolved(map: Keymap, stroke: String, focus: Focus): Option[String] =
-      map.resolve(key(stroke), focus).map(_.id.value)
+      map.resolve(key(stroke), focus, host).map(_.id.value)
+
+   test("a command decides whether it is enabled from the host"):
+      val sceneOnly = Command(CommandId("scene.duplicate"), "Duplicate", Keys.parse("control D"), Scope.Editor, _.activeEditor.isDefined, _ => ())
+      val (map, _) = keymap(sceneOnly)
+
+      assertEquals(resolved(map, "control D", inEditor), None)
 
    test("a parsed key equals the key of an event"):
       assertEquals(key("control shift O"), KeyStroke.getKeyStroke('O'.toInt, java.awt.event.InputEvent.CTRL_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK))

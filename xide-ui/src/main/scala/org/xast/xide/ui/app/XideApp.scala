@@ -47,7 +47,7 @@ final class XideApp(
    private val toolPanels = mutable.Map.empty[ToolId, swing.Component]
 
    private val tabs = EditorTabs(sessions, dispatch)
-   private val files = FileMenu(commands, keymap, dispatch)
+   private val files = FileMenu(commands, keymap, host, dispatch)
    private val bottomTabs = BottomTabs()
 
    private val window: XideWindow = XideWindow(
@@ -56,8 +56,8 @@ final class XideApp(
       bottomTabs = bottomTabs,
       menus      = XideWindow.Menus(
          file    = files.menu,
-         edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap),
-         plugins = PluginsMenu.build(plugins, keymap),
+         edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap, host),
+         plugins = PluginsMenu.build(plugins, keymap, host),
       ),
       onClose    = () => dispatch(AppEvent.QuitRequested),
    )
@@ -80,7 +80,8 @@ final class XideApp(
       KeymapDispatcher(
          window = () => Some(window.peer),
          keymap = () => keymap,
-         editor = () => activeSession.map(_.component.peer: Component),
+         editor = () => activeSession.toList.flatMap(session => (session.component :: session.panels).map(_.peer: Component)),
+         host   = host,
       )
    )
 

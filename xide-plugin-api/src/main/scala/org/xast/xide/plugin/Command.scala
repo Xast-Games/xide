@@ -17,8 +17,8 @@ final case class Command(
    title: String,
    keys: Option[KeyStroke] = None,
    scope: Scope = Scope.Global,
-   enabled: () => Boolean = () => true,
-   run: () => Unit,
+   enabled: XideHost => Boolean = _ => true,
+   run: XideHost => Unit,
 )
 
 final case class CommandId(value: String)

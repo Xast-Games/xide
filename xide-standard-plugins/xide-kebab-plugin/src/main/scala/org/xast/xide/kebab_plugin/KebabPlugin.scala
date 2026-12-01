@@ -21,6 +21,7 @@ class KebabPlugin extends XidePlugin:
    override def contributions: List[Contribution] = List(
       Contribution.FileType(SceneProvider),
       Contribution.FileType(ModelPreviewProvider),
+      Contribution.Menu(SceneCommands.menu),
       Contribution.Tool(SideBarTool(
          id    = ToolId("kebab-outliner"),
          title = "Outliner",

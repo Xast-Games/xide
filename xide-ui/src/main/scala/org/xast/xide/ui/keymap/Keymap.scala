@@ -5,14 +5,14 @@ import javax.swing.KeyStroke
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
-import org.xast.xide.plugin.{Command, CommandId, Keys, Scope}
+import org.xast.xide.plugin.{Command, CommandId, Keys, Scope, XideHost}
 
 final case class Keymap(
    commands: List[Command],
    taken: Map[KeyStroke, CommandId],
 ):
 
-   def resolve(stroke: KeyStroke, focus: Focus): Option[Command] =
+   def resolve(stroke: KeyStroke, focus: Focus, host: XideHost): Option[Command] =
       if focus.textField then
          None
       else
@@ -20,7 +20,7 @@ final case class Keymap(
          val editor = bound.filter(command => command.scope == Scope.Editor && focus.inEditor)
          val global = bound.filter(_.scope == Scope.Global)
 
-         (editor ++ global).find(Keymap.isEnabled)
+         (editor ++ global).find(Keymap.isEnabled(_, host))
 
    def bound(command: Command): Command =
       commands.find(_.id == command.id).getOrElse(command)
@@ -70,17 +70,17 @@ object Keymap:
 
    val empty: Keymap = Keymap(Nil, Map.empty)
 
-   def isEnabled(command: Command): Boolean =
+   def isEnabled(command: Command, host: XideHost): Boolean =
       try
-         command.enabled()
+         command.enabled(host)
       catch
          case NonFatal(e) =>
             Log.error(s"Command `${command.id.value}` cannot tell if it is enabled", e)
             false
 
-   def run(command: Command): Unit =
+   def run(command: Command, host: XideHost): Unit =
       try
-         command.run()
+         command.run(host)
       catch
          case NonFatal(e) => Log.error(s"Command `${command.id.value}` failed", e)
 

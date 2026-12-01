@@ -5,12 +5,13 @@ import java.awt.event.KeyEvent
 import javax.swing.{JComponent, KeyStroke, SwingUtilities}
 import javax.swing.text.JTextComponent
 
-import org.xast.xide.plugin.{Command, Keys}
+import org.xast.xide.plugin.{Command, Keys, XideHost}
 
 final class KeymapDispatcher(
    window: () => Option[Window],
    keymap: () => Keymap,
-   editor: () => Option[Component],
+   editor: () => List[Component],
+   host: XideHost,
 ) extends KeyEventDispatcher:
 
    private var swallowTyped: Boolean = false
@@ -23,7 +24,7 @@ final class KeymapDispatcher(
             case Some(command) =>
                swallowTyped = true
                event.consume()
-               SwingUtilities.invokeLater(() => Keymap.run(command))
+               SwingUtilities.invokeLater(() => Keymap.run(command, host))
                true
 
             case None =>
@@ -51,7 +52,7 @@ final class KeymapDispatcher(
             inEditor  = editor().exists(within(owner, _)),
          )
 
-         keymap().resolve(stroke, focus)
+         keymap().resolve(stroke, focus, host)
 
    private def within(owner: Component, ancestor: Component): Boolean =
       owner == ancestor || SwingUtilities.isDescendingFrom(owner, ancestor)

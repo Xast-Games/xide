@@ -24,6 +24,10 @@ final class SceneSession(file: Path, host: EditorHost) extends EditorSession:
 
    val inspector: Component = inspectorPanel
 
+   override def panels: List[Component] = List(outliner, inspector)
+
+   def loaded: Option[KebabSession] = scene
+
    private val kebabHost = new KebabSession.Host:
       override def dirtyChanged(dirty: Boolean): Unit = host.dirtyChanged(dirty)
       override def openScene(scene: Path): Unit = host.openFile(scene)
