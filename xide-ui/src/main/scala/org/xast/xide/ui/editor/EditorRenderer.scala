@@ -5,6 +5,8 @@ import scala.swing.Graphics2D
 import java.awt.Color
 import java.awt.Rectangle
 
+import org.xast.xide.ui.syntax.{Highlight, SyntaxHighlighter}
+
 object EditorRenderer:
 
    def paint(
@@ -12,6 +14,7 @@ object EditorRenderer:
       pieceTable: MutablePieceTable,
       state: EditorState,
       metrics: EditorStyleMetrics,
+      highlighter: Option[SyntaxHighlighter],
    ): Unit =
       val width = metrics.size.width
       val height = metrics.size.height
@@ -36,7 +39,7 @@ object EditorRenderer:
       contentG.translate(0, -state.scroll.y)
 
       paintSelection(contentG, pieceTable, state, metrics, firstVisibleLine, lastVisibleLine, lineHeight)
-      paintText(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine)
+      paintText(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, highlighter)
       paintCaret(contentG, state, metrics)
       contentG.dispose()
 
@@ -50,12 +53,42 @@ object EditorRenderer:
       lineHeight: Int,
       firstVisibleLine: Int, 
       lastVisibleLine: Int, 
+      highlighter: Option[SyntaxHighlighter],
    ): Unit =
-      contentG.setColor(metrics.fontColor)
       val lastLine = Math.min(lastVisibleLine, pieceTable.lineCount)
+      val highlights = highlighter.fold((_: Int) => Vector.empty[Highlight])(_.highlights(firstVisibleLine, lastLine))
+
       for lineIndex <- firstVisibleLine until lastLine do
          val baselineY = lineHeight * lineIndex + metrics.fontMetrics.getAscent()
-         contentG.drawString(pieceTable.lines(lineIndex), 0, baselineY)
+         paintLine(contentG, metrics, pieceTable.lines(lineIndex), highlights(lineIndex), baselineY)
+
+   def paintLine(
+      g: Graphics2D,
+      metrics: EditorStyleMetrics,
+      text: String,
+      highlights: Vector[Highlight],
+      baselineY: Int,
+   ): Unit =
+      if highlights.isEmpty then
+         g.setColor(metrics.fontColor)
+         g.drawString(text, 0, baselineY)
+      else
+         val charWidth = metrics.fontMetrics.charWidth('W')
+
+         def part(from: Int, until: Int, color: Color): Unit =
+            val start = Math.min(from, text.length)
+            val end = Math.min(until, text.length)
+
+            if start < end then
+               g.setColor(color)
+               g.drawString(text.substring(start, end), start * charWidth, baselineY)
+
+         val last = highlights.foldLeft(0): (col, highlight) =>
+            part(col, highlight.from, metrics.fontColor)
+            part(highlight.from, highlight.until, highlight.color)
+            highlight.until
+
+         part(last, text.length, metrics.fontColor)
 
    def paintSelection(
       g: Graphics2D,

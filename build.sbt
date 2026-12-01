@@ -16,6 +16,9 @@ val jeditermVersion = "3.61"
 
 val munit = "org.scalameta" %% "munit" % "1.1.1" % Test
 
+ThisBuild / TreeSitter.core := (ThisBuild / baseDirectory).value / "vendor" / "tree-sitter"
+ThisBuild / TreeSitter.rust := (ThisBuild / baseDirectory).value / "vendor" / "tree-sitter-rust"
+
 lazy val common = Seq(
   crossPaths := false,
   exportJars := true,
@@ -58,8 +61,11 @@ lazy val ui = Project("xide-ui", file("xide-ui"))
       "io.github.tree-sitter" % "jtreesitter"            % "0.26.1",
       munit,
     ),
-    Test / fork        := true,
-    Test / javaOptions += "-Djava.awt.headless=true",
+    Compile / resourceGenerators += Def.task {
+      TreeSitter.coreLibrary(TreeSitter.core.value, (Compile / resourceManaged).value, streams.value.log)
+    }.taskValue,
+    Test / fork         := true,
+    Test / javaOptions ++= Seq("-Djava.awt.headless=true", "--enable-native-access=ALL-UNNAMED"),
   )
 
 def plugin(name: String): Project =
@@ -71,6 +77,14 @@ lazy val folderTreePlugin = plugin("folder-tree")
 lazy val logsPlugin       = plugin("logs")
 lazy val rcPlugin         = plugin("rc")
 lazy val rustFilePlugin   = plugin("rust-file")
+  .settings(
+    libraryDependencies += munit,
+    Test / fork         := true,
+    Test / javaOptions  += "--enable-native-access=ALL-UNNAMED",
+    Compile / resourceGenerators += Def.task {
+      TreeSitter.grammar("rust", TreeSitter.rust.value, (Compile / resourceManaged).value, streams.value.log)
+    }.taskValue,
+  )
 lazy val searchPlugin     = plugin("search")
 lazy val settingsPlugin   = plugin("settings")
 

@@ -6,7 +6,9 @@ import scala.swing.{BorderPanel, Component}
 
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
-import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession}
+import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession, LanguageSupport}
+import org.xast.xide.ui.syntax.{SyntaxHighlighter, SyntaxLanguage, SyntaxTheme}
+import org.xast.xide.ui.utils.XideStyle
 
 final class TextEditorSession private (
    file: Path,
@@ -14,11 +16,17 @@ final class TextEditorSession private (
    content: String,
    startsDirty: Boolean,
    host: EditorHost,
+   language: Option[SyntaxLanguage],
 ) extends EditorSession:
 
    private var isDirty: Boolean = startsDirty
    private val status: EditorStatus = new EditorStatus()
-   private val editor: EditorComponent = new EditorComponent(content, status, () => setDirty(true))
+   private val editor: EditorComponent = new EditorComponent(
+      content,
+      status,
+      () => setDirty(true),
+      language.map(SyntaxHighlighter(_, SyntaxTheme.forDarkTheme(XideStyle.getCurrent().isDarkTheme))),
+   )
 
    override val component: Component = new BorderPanel:
       layout(editor) = BorderPanel.Position.Center
@@ -46,17 +54,19 @@ final class TextEditorSession private (
 
 object TextEditorSession:
 
-   def open(file: Path, host: EditorHost): Either[EditorError, TextEditorSession] =
+   def open(file: Path, host: EditorHost, languages: List[LanguageSupport]): Either[EditorError, TextEditorSession] =
+      lazy val language = SyntaxLanguage.forFile(languages, file)
+
       if Files.isDirectory(file) then
          Left(EditorError("it is a folder"))
       else if !Files.exists(file) then
-         Right(new TextEditorSession(file, TextFormat.detect(""), "", startsDirty = true, host))
+         Right(new TextEditorSession(file, TextFormat.detect(""), "", startsDirty = true, host, language))
       else
          TextFile.read(file).map((text, format) =>
-            new TextEditorSession(file, format, text, startsDirty = false, host)
+            new TextEditorSession(file, format, text, startsDirty = false, host, language)
          )
 
-object TextEditorProvider extends EditorProvider:
+final class TextEditorProvider(languages: List[LanguageSupport]) extends EditorProvider:
 
    override def claim(file: Path): Claim =
       if Files.isRegularFile(file) && TextFile.isBinary(file) then 
@@ -65,4 +75,4 @@ object TextEditorProvider extends EditorProvider:
          Claim.Edit
 
    override def open(file: Path, host: EditorHost): Either[EditorError, EditorSession] =
-      TextEditorSession.open(file, host)
+      TextEditorSession.open(file, host, languages)

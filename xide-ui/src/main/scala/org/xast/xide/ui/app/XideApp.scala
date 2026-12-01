@@ -39,7 +39,7 @@ final class XideApp(
 
    private val sessions = EditorSessions(
       contributions.collect { case Contribution.FileType(provider) => provider },
-      List(TextEditorProvider, BinaryFileProvider),
+      List(TextEditorProvider(contributions.collect { case Contribution.Language(support) => support }), BinaryFileProvider),
    )
 
    private val host: AppHost = AppHost(() => window, config, () => runtime.model, sessions, dispatch)

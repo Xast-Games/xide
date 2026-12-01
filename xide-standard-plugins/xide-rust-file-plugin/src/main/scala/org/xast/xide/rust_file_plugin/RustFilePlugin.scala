@@ -1,10 +1,11 @@
 package org.xast.xide.rust_file_plugin
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
-import org.xast.xide.core.editor.EditorError
-import org.xast.xide.plugin.{Claim, Contribution, EditorHost, EditorProvider, EditorSession, PluginId, XidePlugin}
-import org.xast.xide.ui.editor.TextEditorSession
+import scala.util.Using
+
+import org.xast.xide.plugin.{Contribution, Grammar, LanguageId, LanguageSupport, PluginId, XidePlugin}
 
 class RustFilePlugin extends XidePlugin:
 
@@ -12,12 +13,25 @@ class RustFilePlugin extends XidePlugin:
 
    override def name: String = "Rust"
 
-   override def contributions: List[Contribution] = List(Contribution.FileType(RustFiles))
+   override def contributions: List[Contribution] = List(Contribution.Language(RustLanguage))
 
-object RustFiles extends EditorProvider:
+object RustLanguage extends LanguageSupport:
 
-   override def claim(file: Path): Claim =
-      if Option(file.getFileName).exists(_.toString.endsWith(".rs")) then Claim.Edit else Claim.No
+   override def id: LanguageId = LanguageId("rust")
 
-   override def open(file: Path, host: EditorHost): Either[EditorError, EditorSession] =
-      TextEditorSession.open(file, host)
+   override def name: String = "Rust"
+
+   override def claims(file: Path): Boolean =
+      Option(file.getFileName).exists(_.toString.endsWith(".rs"))
+
+   override lazy val grammar: Grammar = Grammar(
+      library    = "tree-sitter-rust",
+      symbol     = "tree_sitter_rust",
+      highlights = resource("queries/rust/highlights.scm"),
+   )
+
+   private def resource(path: String): String =
+      val stream = Option(getClass.getClassLoader.getResourceAsStream(path))
+         .getOrElse(throw IllegalStateException(s"no $path on the classpath"))
+
+      Using.resource(stream)(stream => String(stream.readAllBytes(), StandardCharsets.UTF_8))

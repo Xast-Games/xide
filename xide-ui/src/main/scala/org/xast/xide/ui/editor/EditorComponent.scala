@@ -7,6 +7,7 @@ import javax.swing.Timer
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.|>
 import org.xast.xide.ui.editor.*
+import org.xast.xide.ui.syntax.SyntaxHighlighter
 
 import scala.swing.Component
 import scala.swing.event.UIElementResized
@@ -15,6 +16,7 @@ class EditorComponent(
    val content: String,
    val editorStatus: EditorStatus,
    val onTextChange: () => Unit,
+   val highlighter: Option[SyntaxHighlighter] = None,
 ) extends Component:
 
    private val pieceTable: MutablePieceTable = 
@@ -55,9 +57,11 @@ class EditorComponent(
 
    caretBlinkTimer.setInitialDelay(EditorStyleMetrics.caretBlinkIntervalMs)
    caretBlinkTimer.start()
+   highlighter.foreach(_.reparse(getContent))
 
    def dispose(): Unit =
       caretBlinkTimer.stop()
+      highlighter.foreach(_.close())
 
    def getContent: String =
       pieceTable.lines.mkString("\n")
@@ -97,7 +101,12 @@ class EditorComponent(
             case e: Exception =>
                Log.error("Paste failed: " + e)
 
-      case Effect.TextChanged => onTextChange()
+      case Effect.TextChanged =>
+         highlighter.foreach: highlighter =>
+            highlighter.reparse(getContent)
+            repaintFull()
+
+         onTextChange()
 
       case Effect.UpdateEditorStatus(currentChar, currentLine) =>
          editorStatus.setCurrentChar(currentChar)
@@ -145,7 +154,7 @@ class EditorComponent(
    override def paint(g: Graphics2D): Unit = 
       super.paint(g)
 
-      EditorRenderer.paint(g, pieceTable, model.state, metrics)
+      EditorRenderer.paint(g, pieceTable, model.state, metrics, highlighter)
 
    override def font_=(f: Font): Unit = 
       peer.setFont(f)

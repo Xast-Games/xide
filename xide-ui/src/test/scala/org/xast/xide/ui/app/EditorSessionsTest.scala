@@ -35,12 +35,13 @@ class EditorSessionsTest extends munit.FunSuite:
    dir.test("text goes to the text editor, binary files to the binary screen"): dir =>
       val text = Files.writeString(dir.resolve("main.rs"), "fn main() {}\n")
       val glb = Files.write(dir.resolve("model.glb"), Array[Byte](0x67, 0x6c, 0x54, 0x46, 0x02, 0x00, 0x00, 0x00))
-      val fallbacks = List(TextEditorProvider, BinaryFileProvider)
+      val texts = TextEditorProvider(Nil)
+      val fallbacks = List(texts, BinaryFileProvider)
 
-      assertEquals(EditorProviders.choose(fallbacks, text), Some(TextEditorProvider))
+      assertEquals(EditorProviders.choose(fallbacks, text), Some(texts))
       assertEquals(EditorProviders.choose(fallbacks, glb), Some(BinaryFileProvider))
-      assertEquals(EditorProviders.choose(fallbacks, dir.resolve("new.txt")), Some(TextEditorProvider))
-      assertEquals(EditorProviders.choose(fallbacks, dir), Some(TextEditorProvider))
+      assertEquals(EditorProviders.choose(fallbacks, dir.resolve("new.txt")), Some(texts))
+      assertEquals(EditorProviders.choose(fallbacks, dir), Some(texts))
 
    test("a plugin that claims the file wins over the fallbacks"):
       val sessions = EditorSessions(List(provider("plugin", Claim.Preview)), List(provider("text", Claim.Edit)))
