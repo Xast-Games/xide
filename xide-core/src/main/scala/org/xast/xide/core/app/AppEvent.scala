@@ -2,6 +2,7 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
+import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin}
 import org.xast.xide.core.editor.{EditorError, Intent}
 
 enum AppEvent:
@@ -22,6 +23,8 @@ enum AppEvent:
    case SaveAll
    case IntentRequested(intent: Intent)
    case IntentFinished(id: TabId, intent: Intent, result: Either[EditorError, Unit])
+
+   case CheckFinished(origin: ProblemOrigin, result: Either[String, Map[Path, Vector[Diagnostic]]])
 
    case QuitRequested
 

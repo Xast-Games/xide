@@ -4,10 +4,11 @@ import java.nio.file.{Files, Path}
 
 import scala.swing.{BorderPanel, Component}
 
+import org.xast.xide.core.diagnostic.Diagnostic
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
 import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession, LanguageSupport}
-import org.xast.xide.ui.syntax.{SyntaxHighlighter, SyntaxLanguage, SyntaxTheme}
+import org.xast.xide.ui.syntax.{SyntaxDocument, SyntaxLanguage, SyntaxTheme}
 import org.xast.xide.ui.utils.XideStyle
 
 final class TextEditorSession private (
@@ -25,7 +26,7 @@ final class TextEditorSession private (
       content,
       status,
       () => setDirty(true),
-      language.map(SyntaxHighlighter(_, SyntaxTheme.forDarkTheme(XideStyle.getCurrent().isDarkTheme))),
+      language.map(SyntaxDocument(_, SyntaxTheme.forDarkTheme(XideStyle.getCurrent().isDarkTheme))),
    )
 
    override val component: Component = new BorderPanel:
@@ -43,6 +44,9 @@ final class TextEditorSession private (
       case Intent.Paste     => Right(editor.dispatch(EditorAction.RequestPaste))
       case Intent.Delete    => Right(editor.dispatch(EditorAction.Delete))
       case Intent.SelectAll => Right(editor.dispatch(EditorAction.SelectAll))
+
+   override def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit =
+      editor.showDiagnostics(source, found)
 
    override def close(): Unit =
       editor.dispose()

@@ -11,10 +11,12 @@ import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.workspace.RecentWorkspacesStore
 import org.xast.xide.plugin.EditorHost
+import org.xast.xide.ui.check.Checks
 
 final class AppEffects(
    sessions: EditorSessions,
    recentStore: RecentWorkspacesStore,
+   checks: Checks,
    window: () => Option[Window],
    exit: () => Unit,
 ):
@@ -46,6 +48,9 @@ final class AppEffects(
 
       case AppEffect.SaveRecent(recent) =>
          recentStore.save(recent)
+
+      case AppEffect.Check(file, trigger) =>
+         checks.run(file, trigger, dispatch)
 
       case AppEffect.ReportError(message) =>
          Log.error(message)

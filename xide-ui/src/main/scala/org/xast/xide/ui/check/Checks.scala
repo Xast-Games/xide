@@ -1,0 +1,114 @@
+package org.xast.xide.ui.check
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
+import java.util.concurrent.{ConcurrentHashMap, FutureTask}
+import javax.swing.SwingUtilities
+
+import scala.collection.mutable
+import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
+
+import org.xast.xide.core.Workspace
+import org.xast.xide.core.app.{AppEvent, CheckTrigger}
+import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin, Problems, Severity}
+import org.xast.xide.core.log.Log
+import org.xast.xide.core.utils.discard
+import org.xast.xide.plugin.{Checker, LanguageSupport}
+
+final class Checks(languages: List[LanguageSupport], config: XideConfig):
+
+   private val running = ConcurrentHashMap[ProblemOrigin, Process]()
+   private val started = mutable.Set.empty[ProblemOrigin]
+
+   Runtime.getRuntime.addShutdownHook(Thread(() => running.values.asScala.foreach(Checks.kill)))
+
+   def run(file: Path, trigger: CheckTrigger, dispatch: AppEvent => Unit): Unit =
+      for
+         language <- languages
+         checker  <- language.checker.toList
+         settings <- CheckSettings.of(config, language, checker).toList
+         if language.claims(file) || settings.markers.exists(file.getFileName.toString == _)
+         marked   <- Checks.marked(file, settings.markers).toList
+      do
+         val origin = ProblemOrigin(checker.name, Workspace.normalize(checker.root(marked)))
+
+         if trigger == CheckTrigger.Saved || !started.contains(origin) then
+            started += origin
+            start(origin, checker, settings.command, dispatch)
+
+   private def start(origin: ProblemOrigin, checker: Checker, command: List[String], dispatch: AppEvent => Unit): Unit =
+      Option(running.remove(origin)).foreach(Checks.kill)
+
+      val began = System.nanoTime()
+
+      try
+         val process = ProcessBuilder(command.asJava).directory(origin.root.toFile).start()
+         process.getOutputStream.close()
+         discard(running.put(origin, process))
+
+         discard(Thread.ofVirtual().name(s"xide-check-${checker.name}").start: () =>
+            val result = Checks.collect(process, checker, origin.root)
+
+            SwingUtilities.invokeLater: () =>
+               if running.remove(origin, process) then
+                  Checks.report(origin, result, began)
+                  dispatch(AppEvent.CheckFinished(origin, result))
+         )
+      catch
+         case NonFatal(e) =>
+            dispatch(AppEvent.CheckFinished(origin, Left(s"cannot run `${command.mkString(" ")}`: ${e.getMessage}")))
+
+object Checks:
+
+   private val errorLines = 20
+
+   def marked(file: Path, markers: List[String]): Option[Path] =
+      Iterator.iterate(Workspace.normalize(file).getParent)(_.getParent)
+         .takeWhile(_ != null)
+         .find(dir => markers.exists(marker => Files.exists(dir.resolve(marker))))
+
+   private def collect(process: Process, checker: Checker, root: Path): Either[String, Map[Path, Vector[Diagnostic]]] =
+      try
+         val errors = FutureTask(() => String(process.getErrorStream.readAllBytes(), StandardCharsets.UTF_8))
+         discard(Thread.ofVirtual().start(errors))
+
+         val output = String(process.getInputStream.readAllBytes(), StandardCharsets.UTF_8)
+         val code = process.waitFor()
+         val found = checker.parse(output, root).map((file, problems) => Workspace.normalize(file) -> problems)
+
+         if code != 0 && found.isEmpty then Left(tail(errors.get(), code)) else Right(found)
+      catch
+         case NonFatal(e) => Left(e.toString)
+
+   private def tail(errors: String, code: Int): String =
+      errors.linesIterator.map(_.trim).filter(_.nonEmpty).toVector.takeRight(errorLines) match
+         case Vector() => s"exit code $code"
+         case lines    => lines.mkString("\n")
+
+   private def report(origin: ProblemOrigin, result: Either[String, Map[Path, Vector[Diagnostic]]], began: Long): Unit =
+      result.foreach: files =>
+         val problems = Problems.empty.updated(origin, files)
+         val seconds = (System.nanoTime() - began) / 1e9
+
+         Log.info(f"${origin.source}: ${problems.count(Severity.Error)} errors, ${problems.count(Severity.Warning)} warnings in ${origin.root} ($seconds%.1f s)")
+
+   private def kill(process: Process): Unit =
+      process.descendants().forEach(child => discard(child.destroy()))
+      process.destroy()
+
+final case class CheckSettings(command: List[String], markers: List[String])
+
+object CheckSettings:
+
+   final val section: String = "check"
+
+   def of(config: XideConfig, language: LanguageSupport, checker: Checker): Option[CheckSettings] =
+      val id = language.id.value
+
+      Option.when(config.boolean(section, s"$id.enabled").getOrElse(true)):
+         CheckSettings(
+            command = config.strings(section, s"$id.command").filter(_.nonEmpty).getOrElse(checker.command),
+            markers = config.strings(section, s"$id.markers").getOrElse(checker.markers),
+         )

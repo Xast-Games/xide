@@ -3,6 +3,7 @@ package org.xast.xide.core.app
 import java.nio.file.Path
 
 import org.xast.xide.core.Workspace
+import org.xast.xide.core.diagnostic.Problems
 import org.xast.xide.core.workspace.RecentWorkspaces
 
 final case class AppModel(
@@ -13,6 +14,7 @@ final case class AppModel(
    pending: Map[TabId, Path] = Map.empty,
    closing: Option[Closing] = None,
    sideBar: Option[ToolId] = None,
+   problems: Problems = Problems.empty,
    nextId: Long = 0,
 ):
 

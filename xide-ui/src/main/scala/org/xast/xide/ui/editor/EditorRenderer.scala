@@ -5,7 +5,8 @@ import scala.swing.Graphics2D
 import java.awt.Color
 import java.awt.Rectangle
 
-import org.xast.xide.ui.syntax.{Highlight, SyntaxHighlighter}
+import org.xast.xide.core.diagnostic.{Diagnostic, Severity}
+import org.xast.xide.ui.syntax.{Highlight, SyntaxDocument}
 
 object EditorRenderer:
 
@@ -14,7 +15,8 @@ object EditorRenderer:
       pieceTable: MutablePieceTable,
       state: EditorState,
       metrics: EditorStyleMetrics,
-      highlighter: Option[SyntaxHighlighter],
+      syntax: Option[SyntaxDocument],
+      diagnostics: Iterable[Diagnostic],
    ): Unit =
       val width = metrics.size.width
       val height = metrics.size.height
@@ -39,7 +41,8 @@ object EditorRenderer:
       contentG.translate(0, -state.scroll.y)
 
       paintSelection(contentG, pieceTable, state, metrics, firstVisibleLine, lastVisibleLine, lineHeight)
-      paintText(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, highlighter)
+      paintText(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, syntax)
+      paintDiagnostics(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, diagnostics)
       paintCaret(contentG, state, metrics)
       contentG.dispose()
 
@@ -53,10 +56,10 @@ object EditorRenderer:
       lineHeight: Int,
       firstVisibleLine: Int, 
       lastVisibleLine: Int, 
-      highlighter: Option[SyntaxHighlighter],
+      syntax: Option[SyntaxDocument],
    ): Unit =
       val lastLine = Math.min(lastVisibleLine, pieceTable.lineCount)
-      val highlights = highlighter.fold((_: Int) => Vector.empty[Highlight])(_.highlights(firstVisibleLine, lastLine))
+      val highlights = syntax.fold((_: Int) => Vector.empty[Highlight])(_.highlights(firstVisibleLine, lastLine))
 
       for lineIndex <- firstVisibleLine until lastLine do
          val baselineY = lineHeight * lineIndex + metrics.fontMetrics.getAscent()
@@ -89,6 +92,46 @@ object EditorRenderer:
             highlight.until
 
          part(last, text.length, metrics.fontColor)
+
+   def paintDiagnostics(
+      g: Graphics2D,
+      metrics: EditorStyleMetrics,
+      pieceTable: MutablePieceTable,
+      lineHeight: Int,
+      firstVisibleLine: Int,
+      lastVisibleLine: Int,
+      diagnostics: Iterable[Diagnostic],
+   ): Unit =
+      val charWidth = metrics.fontMetrics.charWidth('W')
+      val lastLine = Math.min(lastVisibleLine, pieceTable.lineCount)
+
+      for
+         diagnostic <- diagnostics
+         range = diagnostic.range
+         line <- Math.max(range.start.line, firstVisibleLine) to Math.min(range.end.line, lastLine - 1)
+      do
+         val length = pieceTable.lines(line).length
+         val from = if line == range.start.line then Math.min(range.start.column, length) else 0
+         val until = if line == range.end.line then Math.min(range.end.column, length) else length
+         val x = from * charWidth
+         val width = Math.max(until - from, 0) * charWidth
+         val y = lineHeight * line + metrics.fontMetrics.getAscent() + metrics.fontMetrics.getDescent() / 2 + 1
+
+         g.setColor(severityColor(diagnostic.severity))
+         paintWave(g, x, if width == 0 then charWidth else width, y)
+
+   def paintWave(g: Graphics2D, x: Int, width: Int, y: Int): Unit =
+      val step = 3
+      val count = width / step + 1
+      val xs = Array.tabulate(count)(i => x + i * step)
+      val ys = Array.tabulate(count)(i => if i % 2 == 0 then y + 2 else y)
+
+      g.drawPolyline(xs, ys, count)
+
+   def severityColor(severity: Severity): Color = severity match
+      case Severity.Error   => Color(0xf14c4c)
+      case Severity.Warning => Color(0xcca700)
+      case Severity.Info    => Color(0x3794ff)
 
    def paintSelection(
       g: Graphics2D,

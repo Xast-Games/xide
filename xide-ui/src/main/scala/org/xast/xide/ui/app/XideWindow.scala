@@ -33,7 +33,7 @@ final class XideWindow(
       continuousLayout = false
       dividerLocation  = 0
 
-   private val barMenus = List(menus.file, menus.edit, CommandMenus.menu("View"), menus.plugins, CommandMenus.menu("Help"))
+   private val barMenus = List(menus.file, menus.edit, menus.view, menus.plugins, CommandMenus.menu("Help"))
 
    private val barButtons = List(
       XideWindow.titleButton(LucideIcon.Hammer, "Build application"),
@@ -89,7 +89,7 @@ final class XideWindow(
 
 object XideWindow:
 
-   final case class Menus(file: Menu, edit: Menu, plugins: Menu)
+   final case class Menus(file: Menu, edit: Menu, view: Menu, plugins: Menu)
 
    private val playColor = Color(0x87e449)
 

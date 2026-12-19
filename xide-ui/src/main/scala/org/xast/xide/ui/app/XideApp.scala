@@ -12,7 +12,8 @@ import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
-import org.xast.xide.plugin.{Contribution, EditorSession, SideBarTool, ToolKind, XideHost, XidePlugin}
+import org.xast.xide.plugin.{Contribution, EditorSession, MenuEntry, SideBarTool, ToolKind, XideHost, XidePlugin}
+import org.xast.xide.ui.check.Checks
 import org.xast.xide.ui.editor.{BinaryFileProvider, TextEditorProvider}
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
 
@@ -28,18 +29,21 @@ final class XideApp(
 
    private val contributions = plugins.flatMap(_.contributions)
    private val commands: AppCommands = AppCommands(dispatch, () => runtime.model, () => Some(window))
+   private val frameTime: FrameTimeOverlay = FrameTimeOverlay(() => Some(window))
    private val overrides = KeymapConfig.overrides(config)
 
    private val keymap: Keymap = withProblems(
       Keymap.empty.add(
-         commands.all ++ contributions.collect { case Contribution.Menu(entries) => entries.flatMap(_.commands) }.flatten.distinct,
+         commands.all ++ List(frameTime.command) ++ contributions.collect { case Contribution.Menu(entries) => entries.flatMap(_.commands) }.flatten.distinct,
          overrides,
       )
    )
 
+   private val languages = contributions.collect { case Contribution.Language(support) => support }
+
    private val sessions = EditorSessions(
       contributions.collect { case Contribution.FileType(provider) => provider },
-      List(TextEditorProvider(contributions.collect { case Contribution.Language(support) => support }), BinaryFileProvider),
+      List(TextEditorProvider(languages), BinaryFileProvider),
    )
 
    private val host: AppHost = AppHost(() => window, config, () => runtime.model, sessions, dispatch)
@@ -57,12 +61,13 @@ final class XideApp(
       menus      = XideWindow.Menus(
          file    = files.menu,
          edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap, host),
+         view    = CommandMenus.fill(CommandMenus.menu("View"), List(MenuEntry.Item(frameTime.command)), keymap, host),
          plugins = PluginsMenu.build(plugins, keymap, host),
       ),
       onClose    = () => dispatch(AppEvent.QuitRequested),
    )
 
-   private val effects = AppEffects(sessions, recentStore, () => Some(window), () => System.exit(0))
+   private val effects = AppEffects(sessions, recentStore, Checks(languages, config), () => Some(window), () => System.exit(0))
 
    private val runtime: Runtime[AppModel, AppEvent, AppEffect] = Runtime(
       initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id)),
@@ -94,6 +99,7 @@ final class XideApp(
 
    private def render(prev: AppModel, next: AppModel): Unit =
       tabs.render(prev, next)
+      showProblems(prev, next)
       host.render(prev, next)
 
       if prev.sideBar != next.sideBar then
@@ -101,6 +107,14 @@ final class XideApp(
 
       if prev.recent != next.recent then
          files.showRecent(next.recent)
+
+   private def showProblems(prev: AppModel, next: AppModel): Unit =
+      val sources = prev.problems.sources ++ next.problems.sources
+
+      next.tabs.foreach: tab =>
+         if prev.tab(tab.id).isEmpty || prev.problems.of(tab.file) != next.problems.of(tab.file) then
+            sessions.get(tab.id).foreach: session =>
+               sources.foreach(source => session.showDiagnostics(source, next.problems.of(source, tab.file)))
 
    private def clicked(tool: SideBarTool): Unit = tool.kind match
       case ToolKind.Panel(_) =>

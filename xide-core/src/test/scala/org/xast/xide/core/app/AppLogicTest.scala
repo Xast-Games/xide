@@ -5,6 +5,7 @@ import java.nio.file.Path
 import scala.util.Random
 
 import org.xast.xide.core.Workspace
+import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin, Severity, TextPosition, TextRange}
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.workspace.RecentWorkspaces
 
@@ -55,7 +56,7 @@ class AppLogicTest extends munit.FunSuite:
       assertEquals(model.active, Some(tab(model, a).id))
       assertEquals(model.pending.size, 0)
       assertEquals(model.recent.items, Vector(Workspace.ExistingFile(a)))
-      assertEquals(saved, List(AppEffect.SaveRecent(model.recent)))
+      assertEquals(saved, List(AppEffect.Check(a, CheckTrigger.Opened), AppEffect.SaveRecent(model.recent)))
 
    test("a file being opened is not opened twice"):
       val (_, effects) = run(blank, AppEvent.OpenFile(a), AppEvent.OpenFile(a))
@@ -101,7 +102,7 @@ class AppLogicTest extends munit.FunSuite:
       val (saved, effects) = run(model, AppEvent.IntentFinished(tab(model, a).id, Intent.Save, Right(())))
       assert(!tab(saved, a).dirty)
       assertEquals(saved.workspace, Workspace.ExistingFile(a))
-      assertEquals(effects, List(AppEffect.SaveRecent(RecentWorkspaces(Vector(Workspace.ExistingFile(a))))))
+      assertEquals(effects, List(AppEffect.Check(a, CheckTrigger.Saved), AppEffect.SaveRecent(RecentWorkspaces(Vector(Workspace.ExistingFile(a))))))
 
    test("closing picks the right one of two files with the same name"):
       val first = Path.of("/one/level.gltf")
@@ -160,7 +161,7 @@ class AppLogicTest extends munit.FunSuite:
 
       val (closed, last) = run(saving, AppEvent.IntentFinished(id, Intent.Save, Right(())))
       assertEquals(closed.tabs, Vector.empty)
-      assertEquals(last, List(dispose(tab(model, a))))
+      assertEquals(last, List(AppEffect.Check(a, CheckTrigger.Saved), dispose(tab(model, a))))
 
    test("a failed save stops closing"):
       val model = dirty(opened(a), a)
@@ -294,6 +295,39 @@ class AppLogicTest extends munit.FunSuite:
          AppLogic.init(Workspace.Blank, RecentWorkspaces.empty),
          Effectful.pure(blank),
       )
+
+   test("a new file is checked once it is on disk"):
+      val (pending, _) = run(blank, AppEvent.FileChosen(a, exists = false))
+      val (_, effects) = run(pending, AppEvent.SessionOpened(pending.pending.keys.head, onDisk = false))
+      assertEquals(effects.collect { case check: AppEffect.Check => check }, Nil)
+
+   test("a file saved while its tab closes is checked, one saved on quit is not"):
+      val model = dirty(opened(a), a)
+      val id = tab(model, a).id
+
+      val (closing, _) = run(model, AppEvent.CloseTab(id), AppEvent.UnsavedAnswered(id, Answer.Save))
+      val (closed, effects) = run(closing, AppEvent.IntentFinished(id, Intent.Save, Right(())))
+      assertEquals(closed.tabs, Vector.empty)
+      assertEquals(effects.collect { case check: AppEffect.Check => check }, List(AppEffect.Check(a, CheckTrigger.Saved)))
+
+      val (quitting, _) = run(model, AppEvent.QuitRequested, AppEvent.UnsavedAnswered(id, Answer.Save))
+      val (_, onQuit) = run(quitting, AppEvent.IntentFinished(id, Intent.Save, Right(())))
+      assertEquals(onQuit.collect { case check: AppEffect.Check => check }, Nil)
+      assert(onQuit.contains(AppEffect.Exit))
+
+   test("a finished check replaces the problems of its root, a failed one is reported"):
+      val origin = ProblemOrigin("cargo", dir)
+      val problem = Diagnostic(TextRange(TextPosition(1, 2), TextPosition(1, 5)), Severity.Error, "mismatched types")
+
+      val (found, _) = run(blank, AppEvent.CheckFinished(origin, Right(Map(a -> Vector(problem)))))
+      assertEquals(found.problems.of(a), Vector(problem))
+
+      val (fixed, _) = run(found, AppEvent.CheckFinished(origin, Right(Map.empty)))
+      assertEquals(fixed.problems.of(a), Vector.empty)
+
+      val (failed, effects) = run(found, AppEvent.CheckFinished(origin, Left("no cargo")))
+      assertEquals(failed, found)
+      assertEquals(effects, List(AppEffect.ReportError("cargo failed in `/work`: no cargo")))
 
    test("an unchanged dirty flag keeps the model"):
       val model = dirty(opened(a), a)

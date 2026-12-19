@@ -50,6 +50,18 @@ class HighlightTest extends munit.FunSuite:
       assertEquals(Change.between("", "fn"), Some(Change(0, 0, 2)))
       assertEquals(Change.between("a\nb", "b"), Some(Change(0, 2, 0)))
 
+   test("offsets after a change move with the text, offsets inside it go to its start"):
+      val change = Change.between("let a = 1;", "let abc = 1;").get
+
+      assertEquals(List(0, 4, 5, 8).map(change.shift), List(0, 4, 7, 10))
+      assertEquals(Change.between("a = 12345;", "a = 9;").get.shift(6), 4)
+
+   test("a position becomes an offset within its line"):
+      val lines = Lines.of("ab\ncde")
+
+      assertEquals(List(lines.offset(0, 1), lines.offset(0, 9), lines.offset(1, 2), lines.offset(5, 0)), List(1, 2, 5, 6))
+      assertEquals(List(lines.line(2), lines.line(3), lines.line(6)), List(0, 1, 1))
+
    test("points count UTF-16 bytes from the line start"):
       val lines = Lines.of("ab\nтекст")
 

@@ -4,6 +4,7 @@ import java.nio.file.Path
 
 import scala.swing.Component
 
+import org.xast.xide.core.diagnostic.Diagnostic
 import org.xast.xide.core.editor.{EditorError, Intent}
 
 trait EditorProvider:
@@ -15,6 +16,7 @@ trait EditorSession extends AutoCloseable:
    def panels: List[Component] = Nil
    def dirty: Boolean
    def handle(intent: Intent): Either[EditorError, Unit]
+   def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit = ()
 
 trait EditorHost:
    def dirtyChanged(dirty: Boolean): Unit

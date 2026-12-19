@@ -6,6 +6,7 @@ import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.diagnostic.Problems
 
 trait XideHost:
    def window: Window
@@ -14,6 +15,8 @@ trait XideHost:
    def onWorkspaceChanged(listener: Workspace => Unit): Subscription
    def activeEditor: Option[ActiveEditor]
    def onActiveEditorChanged(listener: Option[ActiveEditor] => Unit): Subscription
+   def problems: Problems
+   def onProblemsChanged(listener: Problems => Unit): Subscription
    def openFile(file: Path): Unit
 
 final case class ActiveEditor(file: Path, session: EditorSession)

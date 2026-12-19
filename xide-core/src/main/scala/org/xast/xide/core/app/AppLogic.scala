@@ -49,6 +49,7 @@ object AppLogic:
 
       case AppEffect.DisposeSession(_) 
          | AppEffect.SaveRecent(_) 
+         | AppEffect.Check(_, _)
          | AppEffect.ReportError(_) 
          | AppEffect.Exit => None
 
@@ -78,7 +79,7 @@ object AppLogic:
                   |> addTab(id, file, dirty = !onDisk)
                   |> when(_ => onDisk, addRecent(Workspace.ExistingFile(file)))
 
-               Effectful.pure(newModel)
+               (newModel, Option.when(onDisk)(AppEffect.Check(file, CheckTrigger.Opened)).toList)
 
             case None if model.tab(id).isDefined =>
                Effectful.pure(model)
@@ -153,10 +154,13 @@ object AppLogic:
                   |> (_.mapWorkspace(_.fileSaved(tab.file)))
                   |> addRecent(Workspace.ExistingFile(tab.file))
 
-               if model |> isClosing(id) then
-                  newModel |> continueClosing(tab)
-               else
-                  Effectful.pure(newModel)
+               val check = Option.unless(model |> isQuitting)(AppEffect.Check(tab.file, CheckTrigger.Saved))
+
+               val (next, effects) =
+                  if model |> isClosing(id) then newModel |> continueClosing(tab)
+                  else Effectful.pure(newModel)
+
+               (next, check.toList ++ effects)
 
             case None =>
                Effectful.pure(model)
@@ -171,6 +175,12 @@ object AppLogic:
 
       case IntentFinished(_, _, Right(_)) =>
          Effectful.pure(model)
+
+      case CheckFinished(origin, Right(files)) =>
+         Effectful.pure(model.copy(problems = model.problems.updated(origin, files)))
+
+      case CheckFinished(origin, Left(error)) =>
+         (model, List(AppEffect.ReportError(s"${origin.source} failed in `${origin.root}`: $error")))
 
       case QuitRequested =>
          if model.closing.isDefined then
@@ -233,6 +243,11 @@ object AppLogic:
 
    private def isClosing(id: TabId)(model: AppModel): Boolean =
       model.closing.flatMap(_.current).contains(id)
+
+   private def isQuitting(model: AppModel): Boolean =
+      model.closing.exists:
+         case Closing.Quit(_) => true
+         case Closing.One(_)  => false
 
    private def stopClosing(model: AppModel): AppModel =
       model.mapClosing(_ => None)

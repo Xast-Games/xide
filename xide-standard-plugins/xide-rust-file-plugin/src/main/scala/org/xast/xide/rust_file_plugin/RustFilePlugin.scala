@@ -5,7 +5,7 @@ import java.nio.file.Path
 
 import scala.util.Using
 
-import org.xast.xide.plugin.{Contribution, Grammar, LanguageId, LanguageSupport, PluginId, XidePlugin}
+import org.xast.xide.plugin.{Checker, Contribution, Grammar, LanguageId, LanguageSupport, PluginId, XidePlugin}
 
 class RustFilePlugin extends XidePlugin:
 
@@ -27,8 +27,10 @@ object RustLanguage extends LanguageSupport:
    override lazy val grammar: Grammar = Grammar(
       library    = "tree-sitter-rust",
       symbol     = "tree_sitter_rust",
-      highlights = resource("queries/rust/highlights.scm"),
+      highlights = resource("queries/rust/xide-highlights.scm") + "\n" + resource("queries/rust/highlights.scm"),
    )
+
+   override def checker: Option[Checker] = Some(CargoCheck)
 
    private def resource(path: String): String =
       val stream = Option(getClass.getClassLoader.getResourceAsStream(path))

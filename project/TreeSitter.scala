@@ -1,11 +1,14 @@
 import sbt._
 
-import scala.sys.process.Process
+import scala.sys.process.{Process, ProcessLogger}
+import scala.util.Try
 
 object TreeSitter {
 
   val core = settingKey[File]("Checkout of tree-sitter, its lib/ becomes libtree-sitter")
   val rust = settingKey[File]("Checkout of tree-sitter-rust")
+
+  final case class Target(platform: String, compiler: String, library: String => String, flags: Seq[String])
 
   def coreLibrary(checkout: File, resources: File, log: Logger): Seq[File] =
     library(
@@ -19,16 +22,35 @@ object TreeSitter {
     )
 
   def grammar(name: String, checkout: File, resources: File, log: Logger): Seq[File] = {
-    val src     = checkout / "src"
-    val sources = Seq(src / "parser.c") ++ Seq(src / "scanner.c").filter(_.exists)
-    val library = this.library(s"tree-sitter-$name", checkout, sources, Seq(src), Nil, resources, log)
-    val query   = resources / "queries" / name / "highlights.scm"
+    val src       = checkout / "src"
+    val sources   = Seq(src / "parser.c") ++ Seq(src / "scanner.c").filter(_.exists)
+    val libraries = library(s"tree-sitter-$name", checkout, sources, Seq(src), Nil, resources, log)
+    val query     = resources / "queries" / name / "highlights.scm"
 
     IO.copyFile(checkout / "queries" / "highlights.scm", query)
-    library :+ query
+    libraries :+ query
   }
 
-  def platform: String = {
+  def targets(log: Logger): Seq[Target] = {
+    val host =
+      if (hostPlatform.startsWith("windows")) {
+        log.warn("tree-sitter is not built on Windows hosts, build xide on Linux or macOS")
+        Nil
+      } else
+        Seq(Target(hostPlatform, "cc", System.mapLibraryName, Seq("-fPIC")))
+
+    val windows =
+      if (hostPlatform == "windows-x86_64") Nil
+      else if (available(mingw)) Seq(Target("windows-x86_64", mingw, name => s"$name.dll", Nil))
+      else {
+        log.warn(s"No $mingw, the Windows build will have no syntax highlighting")
+        Nil
+      }
+
+    host ++ windows
+  }
+
+  def hostPlatform: String = {
     val os = System.getProperty("os.name").toLowerCase
     val system =
       if (os.contains("win")) "windows"
@@ -44,6 +66,11 @@ object TreeSitter {
     s"$system-$cpu"
   }
 
+  private val mingw = "x86_64-w64-mingw32-gcc"
+
+  private def available(compiler: String): Boolean =
+    Try(Process(Seq(compiler, "--version")).!(ProcessLogger(_ => (), _ => ())) == 0).getOrElse(false)
+
   private def library(
     name: String,
     checkout: File,
@@ -56,28 +83,26 @@ object TreeSitter {
     if (!sources.head.exists)
       sys.error(s"No ${sources.head}, run `git submodule update --init`")
 
-    if (platform.startsWith("windows")) {
-      log.warn(s"lib$name is not built on Windows, syntax highlighting will be off")
-      Nil
-    } else {
-      val target  = resources / "native" / platform / System.mapLibraryName(name)
-      val changed = (checkout ** ("*.c" || "*.h")).get.map(_.lastModified).max
+    val changed = (checkout ** ("*.c" || "*.h")).get.map(_.lastModified).max
 
-      if (!target.exists || target.lastModified < changed) {
-        log.info(s"Compiling lib$name for $platform")
-        IO.createDirectory(target.getParentFile)
+    targets(log).map { target =>
+      val file = resources / "native" / target.platform / target.library(name)
+
+      if (!file.exists || file.lastModified < changed) {
+        log.info(s"Compiling ${file.getName} for ${target.platform}")
+        IO.createDirectory(file.getParentFile)
 
         val command =
-          Seq("cc", "-O2", "-fPIC", "-shared") ++ flags ++
+          Seq(target.compiler, "-O2", "-shared") ++ target.flags ++ flags ++
             includes.map(dir => s"-I${dir.getAbsolutePath}") ++
             sources.map(_.getAbsolutePath) ++
-            Seq("-o", target.getAbsolutePath)
+            Seq("-o", file.getAbsolutePath)
 
         if (Process(command).! != 0)
-          sys.error(s"Cannot compile lib$name: ${command.mkString(" ")}")
+          sys.error(s"Cannot compile ${file.getName}: ${command.mkString(" ")}")
       }
 
-      Seq(target)
+      file
     }
   }
 }

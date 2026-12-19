@@ -13,6 +13,7 @@ ThisBuild / resolvers += "JetBrains IntelliJ dependencies" at "https://packages.
 
 val flatlafVersion  = "3.7.2"
 val jeditermVersion = "3.61"
+val jacksonVersion  = "2.20.0"
 
 val munit = "org.scalameta" %% "munit" % "1.1.1" % Test
 
@@ -78,7 +79,10 @@ lazy val logsPlugin       = plugin("logs")
 lazy val rcPlugin         = plugin("rc")
 lazy val rustFilePlugin   = plugin("rust-file")
   .settings(
-    libraryDependencies += munit,
+    libraryDependencies ++= Seq(
+      "com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion,
+      munit,
+    ),
     Test / fork         := true,
     Test / javaOptions  += "--enable-native-access=ALL-UNNAMED",
     Compile / resourceGenerators += Def.task {
@@ -110,7 +114,7 @@ lazy val kebabEditor = Project("kebab-editor", file("vendor/KebabEditor/editor")
       "com.formdev"               % "flatlaf"                 % flatlafVersion,
       "com.formdev"               % "flatlaf-extras"          % flatlafVersion,
       "com.formdev"               % "flatlaf-intellij-themes" % flatlafVersion,
-      "com.fasterxml.jackson.core" % "jackson-databind"       % "2.20.0",
+      "com.fasterxml.jackson.core" % "jackson-databind"       % jacksonVersion,
       "com.google.guava"          % "guava"                   % "33.4.6-jre",
       "org.jogamp.jogl"           % "jogl-all-main"           % "2.6.0",
       "org.jogamp.gluegen"        % "gluegen-rt-main"         % "2.6.0",

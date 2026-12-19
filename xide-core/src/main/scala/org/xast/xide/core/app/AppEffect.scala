@@ -11,8 +11,13 @@ enum AppEffect:
    case DisposeSession(id: TabId)
    case AskUnsaved(tab: TabId, file: Path)
    case SaveRecent(recent: RecentWorkspaces)
+   case Check(file: Path, trigger: CheckTrigger)
    case ReportError(message: String)
    case Exit
+
+enum CheckTrigger:
+   case Opened
+   case Saved
 
 type Effectful[T] = (T, List[AppEffect])
 

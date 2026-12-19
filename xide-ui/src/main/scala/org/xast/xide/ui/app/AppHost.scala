@@ -9,6 +9,7 @@ import scala.util.control.NonFatal
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel}
 import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.diagnostic.Problems
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
 import org.xast.xide.plugin.{ActiveEditor, Subscription, XideHost}
@@ -23,6 +24,7 @@ final class AppHost(
 
    private val workspaceListeners = mutable.ListBuffer.empty[Workspace => Unit]
    private val editorListeners = mutable.ListBuffer.empty[Option[ActiveEditor] => Unit]
+   private val problemListeners = mutable.ListBuffer.empty[Problems => Unit]
 
    override def window: Window = frame()
 
@@ -36,6 +38,11 @@ final class AppHost(
    override def onActiveEditorChanged(listener: Option[ActiveEditor] => Unit): Subscription =
       subscribe(editorListeners, listener)
 
+   override def problems: Problems = model().problems
+
+   override def onProblemsChanged(listener: Problems => Unit): Subscription =
+      subscribe(problemListeners, listener)
+
    override def openFile(file: Path): Unit =
       dispatch(AppEvent.OpenFile(Workspace.normalize(file)))
 
@@ -45,6 +52,9 @@ final class AppHost(
 
       if prev.active != next.active then
          notify(editorListeners, activeIn(next))
+
+      if prev.problems != next.problems then
+         notify(problemListeners, next.problems)
 
    private def activeIn(model: AppModel): Option[ActiveEditor] =
       model.activeTab.flatMap(tab => sessions.get(tab.id).map(ActiveEditor(tab.file, _)))

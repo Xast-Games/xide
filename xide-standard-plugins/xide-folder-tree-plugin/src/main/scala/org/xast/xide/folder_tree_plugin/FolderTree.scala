@@ -2,18 +2,23 @@ package org.xast.xide.folder_tree_plugin
 
 import java.awt.{Color, Graphics2D, RenderingHints}
 import java.io.File
+import java.nio.file.Path
 import javax.swing.UIManager
 import javax.swing.plaf.basic.BasicTreeUI
 
 import scala.swing.{Component, Label, Swing}
 import scala.swing.event.{ComponentEvent, MouseClicked, MouseExited, MouseMoved}
 
+import org.xast.xide.core.Workspace
+import org.xast.xide.core.diagnostic.Severity
 import org.xast.xide.ui.components.Tree
+import org.xast.xide.ui.editor.EditorRenderer
 import org.xast.xide.ui.utils.{FileIconProvider, XideStyle}
 
 final class FolderTree(model: FolderTreeModel) extends Tree(model):
 
    private var hoveredRow: Option[Int] = None
+   private var marks: Map[Path, Severity] = Map.empty
 
    rootVisible = true
    font        = XideStyle.getCurrent().uiFont
@@ -36,6 +41,11 @@ final class FolderTree(model: FolderTreeModel) extends Tree(model):
          nodeAt(e.point).map(_.file).filter(_.isFile).foreach(file => publish(FolderTree.Opened(this, file)))
    }
 
+   def mark(found: Map[Path, Severity]): Unit =
+      if found != marks then
+         marks = found
+         repaint()
+
    private def hover(row: Option[Int]): Unit =
       if row != hoveredRow then
          hoveredRow = row
@@ -57,7 +67,9 @@ final class FolderTree(model: FolderTreeModel) extends Tree(model):
             else None
 
          font       = tree.font
-         foreground = UIManager.getColor(if cell.selected then "Tree.selectionForeground" else "Tree.textForeground")
+         foreground = marks.get(Workspace.normalize(node.file.toPath)) match
+            case Some(severity) if !cell.selected => EditorRenderer.severityColor(severity)
+            case _ => UIManager.getColor(if cell.selected then "Tree.selectionForeground" else "Tree.textForeground")
          text       = if node.isRoot then node.toString else " " + node.toString
          icon       = if node.isRoot then null else FileIconProvider.getIconForFile(node.file).icon(FolderTree.iconSize, FolderTree.iconColor)
          this

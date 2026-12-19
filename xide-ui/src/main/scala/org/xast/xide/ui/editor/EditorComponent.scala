@@ -2,12 +2,14 @@ package org.xast.xide.ui.editor
 
 import java.awt.{Cursor, Font, Graphics2D, Rectangle, Toolkit}
 import java.awt.datatransfer.{StringSelection, DataFlavor}
-import javax.swing.Timer
+import java.awt.event.MouseEvent
+import javax.swing.{JComponent, Timer, ToolTipManager}
 
+import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition, TextRange}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.|>
 import org.xast.xide.ui.editor.*
-import org.xast.xide.ui.syntax.SyntaxHighlighter
+import org.xast.xide.ui.syntax.{Change, Lines, SyntaxDocument}
 
 import scala.swing.Component
 import scala.swing.event.UIElementResized
@@ -16,8 +18,11 @@ class EditorComponent(
    val content: String,
    val editorStatus: EditorStatus,
    val onTextChange: () => Unit,
-   val highlighter: Option[SyntaxHighlighter] = None,
+   val syntax: Option[SyntaxDocument] = None,
 ) extends Component:
+
+   override lazy val peer: JComponent = new JComponent with SuperMixin:
+      override def getToolTipText(event: MouseEvent): String = diagnosticAt(event.getX, event.getY)
 
    private val pieceTable: MutablePieceTable = 
       new MutablePieceTable(content)
@@ -30,10 +35,14 @@ class EditorComponent(
       history = EditorHistory(),
    )
 
+   private var diagnostics: Map[String, Vector[Diagnostic]] = Map.empty
+   private var text: String = getContent
+
    private val caretBlinkTimer: Timer = 
       new Timer(EditorStyleMetrics.caretBlinkIntervalMs, _ => dispatch(EditorAction.BlinkCaret))
 
    focusable = true
+   ToolTipManager.sharedInstance().registerComponent(peer)
    cursor = Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR)
 
    listenTo(
@@ -57,11 +66,17 @@ class EditorComponent(
 
    caretBlinkTimer.setInitialDelay(EditorStyleMetrics.caretBlinkIntervalMs)
    caretBlinkTimer.start()
-   highlighter.foreach(_.reparse(getContent))
+   syntax.foreach: syntax =>
+      syntax.onChange(() => showDiagnostics(EditorComponent.syntaxSource, syntax.diagnostics))
+      syntax.update(getContent)
 
    def dispose(): Unit =
       caretBlinkTimer.stop()
-      highlighter.foreach(_.close())
+      syntax.foreach(_.close())
+
+   def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit =
+      diagnostics = diagnostics.updated(source, found)
+      repaintFull()
 
    def getContent: String =
       pieceTable.lines.mkString("\n")
@@ -102,10 +117,9 @@ class EditorComponent(
                Log.error("Paste failed: " + e)
 
       case Effect.TextChanged =>
-         highlighter.foreach: highlighter =>
-            highlighter.reparse(getContent)
-            repaintFull()
-
+         val next = getContent
+         shiftDiagnostics(next)
+         syntax.foreach(_.update(next))
          onTextChange()
 
       case Effect.UpdateEditorStatus(currentChar, currentLine) =>
@@ -154,10 +168,40 @@ class EditorComponent(
    override def paint(g: Graphics2D): Unit = 
       super.paint(g)
 
-      EditorRenderer.paint(g, pieceTable, model.state, metrics, highlighter)
+      EditorRenderer.paint(g, pieceTable, model.state, metrics, syntax, diagnostics.values.flatten)
+
+   private def shiftDiagnostics(next: String): Unit =
+      val external = diagnostics.filter((source, found) => source != EditorComponent.syntaxSource && found.nonEmpty)
+
+      if external.nonEmpty then
+         Change.between(text, next).foreach: change =>
+            val before = Lines.of(text)
+            val after = Lines.of(next)
+
+            def moved(position: TextPosition): TextPosition =
+               val offset = change.shift(before.offset(position.line, position.column))
+               val line = after.line(offset)
+               TextPosition(line, offset - after.start(line))
+
+            diagnostics ++= external.map((source, found) =>
+               source -> found.map(d => d.copy(range = TextRange(moved(d.range.start), moved(d.range.end))))
+            )
+
+      text = next
+
+   private def diagnosticAt(x: Int, y: Int): String =
+      val at = EditorLogic.pointToPiecePos(pieceTable, metrics, x, y)(model.state)
+      val position = TextPosition(at.line, at.ch)
+      val messages = diagnostics.values.flatten.filter(_.range.contains(position)).map(_.message)
+
+      if messages.isEmpty then null else messages.mkString("; ")
 
    override def font_=(f: Font): Unit = 
       peer.setFont(f)
 
       metrics = metrics.copy(fontMetrics = peer.getFontMetrics(font))
       model = model.copy(state = model.state |> refreshMetrics)
+
+object EditorComponent:
+
+   val syntaxSource: String = "syntax"

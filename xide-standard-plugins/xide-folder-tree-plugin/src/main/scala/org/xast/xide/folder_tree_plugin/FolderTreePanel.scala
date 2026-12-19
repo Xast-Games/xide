@@ -28,6 +28,8 @@ final class FolderTreePanel(host: XideHost) extends BorderPanel:
          show(workspace.directory)
    )
 
+   val _ = host.onProblemsChanged(problems => tree.foreach(_.mark(problems.marks)))
+
    private def show(dir: Option[Path]): Unit =
       watcher.foreach(_.close())
       tree.foreach(deafTo(_))
@@ -39,6 +41,7 @@ final class FolderTreePanel(host: XideHost) extends BorderPanel:
          DirectoryWatcher.start(dir, changed => Swing.onEDT(changed.foreach(model.refreshDirectory)))
 
       tree = models.map((_, model) => FolderTree(model))
+      tree.foreach(_.mark(host.problems.marks))
       tree.foreach(listenTo(_))
 
       val content = tree.getOrElse(CenteredLabel("No workspace opened", 100, 18f))
