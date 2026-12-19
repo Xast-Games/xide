@@ -25,9 +25,10 @@ final class SymbolTree private (
 ):
 
    private val modules = TrieMap.empty[Path, Option[Module]]
+   private val hiddenFiles = TrieMap.empty[Path, Boolean]
 
    def parse[A](parser: Parser, text: String)(use: Tree => A): Option[A] =
-      parser.parse(text, InputEncoding.UTF_16LE).toScala.map(tree => Using.resource(tree)(use))
+      parser.parse(symbols.normalize(text), InputEncoding.UTF_16LE).toScala.map(tree => Using.resource(tree)(use))
 
    def definitions(tree: Tree, text: String, file: Path, library: Boolean): Vector[Definition] =
       val found = Using.resource(QueryCursor(definitionQuery)): cursor =>
@@ -44,6 +45,7 @@ final class SymbolTree private (
                kind      = kind,
                container = captures.get("container").map(SymbolTree.textOf(_, text)),
                library   = library,
+               signature = captures.get("type").map(node => SymbolTree.textOf(node, text).replaceAll("\\s+", " ").take(SymbolTree.longest).intern),
             )
          .toVector
 
@@ -56,6 +58,11 @@ final class SymbolTree private (
 
    def moduleOf(file: Path): Option[Module] =
       modules.getOrElseUpdate(file, try symbols.module(file) catch case NonFatal(_) => None)
+
+   def reachable(definition: Definition, from: Path): Boolean =
+      !definition.library || definition.container.isDefined || definition.kind == "macro" ||
+      moduleOf(definition.file).map(_.path.headOption) == moduleOf(from).map(_.path.headOption) ||
+      !hiddenFiles.getOrElseUpdate(definition.file, try symbols.hidden(definition.file) catch case NonFatal(_) => false)
 
    def fileDefinition(file: Path, library: Boolean): Option[Definition] =
       moduleOf(file).map: module =>
@@ -100,9 +107,36 @@ final class SymbolTree private (
             .maxByOption(_.getStartByte)
             .map(local => Definition(identifier.name, file, SymbolTree.rangeOf(local), "local", None, library = false))
 
+   def localsAt(tree: Tree, text: String, start: Int): Vector[String] =
+      Using.resource(QueryCursor(localQuery)): cursor =>
+         cursor.findMatches(tree.getRootNode).iterator.asScala
+            .flatMap: matched =>
+               val captures = matched.captures.asScala.map(capture => capture.name -> capture.node).toMap
+
+               def visible(local: Node): Boolean =
+                  captures.get("after").fold(local.getEndByte <= start)(_.getEndByte <= start)
+
+               for
+                  scope <- captures.get("scope").toList
+                  if scope.getStartByte <= start && start < scope.getEndByte
+                  local <- captures.get("local").toList ++ captures.get("pattern").toList.flatMap(pattern => SymbolTree.bindings(pattern, text))
+                  if visible(local)
+               yield SymbolTree.textOf(local, text)
+            .toVector
+            .distinct
+
+   def literalAt(tree: Tree, at: TextPosition): Boolean =
+      val point = Point(at.line, at.column * 2)
+
+      Iterator.iterate(tree.getRootNode.getDescendant(point, point).toScala)(_.flatMap(_.getParent.toScala))
+         .takeWhile(_.isDefined)
+         .flatten
+         .exists(node => node.getType.contains("comment") || node.getType.contains("string") || node.getType == "char_literal")
+
 object SymbolTree:
 
    private val loaded = mutable.Map.empty[LanguageId, Option[SymbolTree]]
+   private val longest = 512
 
    def of(support: LanguageSupport): Option[SymbolTree] =
       loaded.synchronized(loaded.getOrElseUpdate(support.id, load(support)))
@@ -151,6 +185,7 @@ final case class Definition(
    kind: String,
    container: Option[String],
    library: Boolean,
+   signature: Option[String] = None,
 )
 
 final case class Identifier(name: String, range: TextRange, start: Int, kind: String)

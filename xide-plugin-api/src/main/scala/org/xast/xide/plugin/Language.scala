@@ -34,6 +34,22 @@ trait Symbols:
    def libraries(root: Path): List[Path]
    def hints(text: String, name: String, at: TextPosition): List[String]
    def module(file: Path): Option[Module] = None
+   def hidden(file: Path): Boolean = false
    def scope(text: String, name: String, at: TextPosition, module: List[String]): List[String] = Nil
+   def receiver(text: String, at: TextPosition, declarations: Declarations): Option[String] = None
+   def normalize(text: String): String = text
+   def keywords: List[String] = Nil
+   def completion(text: String, at: TextPosition, module: List[String], declarations: Declarations): Target = Target.Names(Nil)
 
 final case class Module(name: String, path: List[String])
+
+enum Target:
+   case Names(imported: List[String])
+   case Members(owner: Option[String])
+   case Inside(module: List[String])
+   case Declared
+
+trait Declarations:
+   def find(name: String, container: Option[String]): List[Declaration]
+
+final case class Declaration(name: String, kind: String, container: Option[String], signature: Option[String])

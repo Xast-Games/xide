@@ -18,11 +18,13 @@ import io.github.treesitter.jtreesitter.Parser
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
+import org.xast.xide.plugin.{Declaration, Declarations}
 
 final class SymbolIndex(val root: Path, tree: SymbolTree, workers: ExecutorService, cache: SymbolCache):
 
    private val names = mutable.HashMap.empty[String, Vector[Definition]]
    private val files = mutable.HashMap.empty[Path, Vector[Definition]]
+   private val owned = mutable.HashMap.empty[String, Vector[Definition]]
    private val done = AtomicInteger()
    private val total = AtomicInteger()
    private val cached = AtomicInteger()
@@ -72,6 +74,29 @@ final class SymbolIndex(val root: Path, tree: SymbolTree, workers: ExecutorServi
 
    def lookup(name: String, except: Path): Vector[Definition] = synchronized:
       names.getOrElse(name, Vector.empty).filterNot(_.file == except)
+
+   def members(owner: String, except: Path): Vector[Definition] = synchronized:
+      owned.getOrElse(owner, Vector.empty).filterNot(_.file == except)
+
+   def namesWhere(accept: String => Boolean): Vector[String] = synchronized:
+      names.keysIterator.filter(accept).toVector
+
+   def inside(module: List[String], except: Path, deep: Boolean): Vector[(Definition, Boolean)] =
+      val all = synchronized(files.toVector)
+      val top = (definition: Definition) => definition.container.isEmpty && definition.kind != "file"
+
+      all.filterNot(_._1 == except).flatMap: (file, found) =>
+         tree.moduleOf(file).map(_.path) match
+            case Some(path) if path == module => found.filter(top).map(_ -> true)
+            case Some(path) if path.nonEmpty && path.init == module => found.filter(definition => definition.kind == "file" || deep && top(definition)).map(definition => definition -> (definition.kind == "file"))
+            case _ => Vector.empty
+
+   def declarations(own: Vector[Definition], file: Path): Declarations =
+      (name, container) =>
+         (own.iterator ++ lookup(name, file).sortBy(_.library).iterator)
+            .filter(definition => definition.name == name && definition.container == container)
+            .map(definition => Declaration(definition.name, definition.kind, definition.container, definition.signature))
+            .toList
 
    def owns(file: Path): Boolean =
       file.startsWith(root) || libraryRoots.exists(file.startsWith)
@@ -158,8 +183,15 @@ final class SymbolIndex(val root: Path, tree: SymbolTree, workers: ExecutorServi
             val left = names.getOrElse(name, Vector.empty).filterNot(_.file == file)
             if left.isEmpty then names -= name else names(name) = left
 
+         old.flatMap(_.container).distinct.foreach: owner =>
+            val left = owned.getOrElse(owner, Vector.empty).filterNot(_.file == file)
+            if left.isEmpty then owned -= owner else owned(owner) = left
+
       files(file) = found
       found.groupBy(_.name).foreach((name, defined) => names(name) = names.getOrElse(name, Vector.empty) ++ defined)
+      found.filter(_.kind != "file").groupBy(_.container).foreach:
+         case (Some(owner), defined) => owned(owner) = owned.getOrElse(owner, Vector.empty) ++ defined
+         case (None, _) => ()
 
 object SymbolIndex:
 

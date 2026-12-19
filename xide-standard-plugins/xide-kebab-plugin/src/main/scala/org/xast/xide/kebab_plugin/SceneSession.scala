@@ -66,6 +66,7 @@ final class SceneSession(file: Path, host: EditorHost) extends EditorSession:
          case Intent.Delete    => Right(scene.delete())
          case Intent.SelectAll => Right(scene.selectAll())
          case Intent.GoToDefinition => Right(())
+         case Intent.Complete => Right(())
 
    override def close(): Unit =
       closed = true

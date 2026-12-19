@@ -6,7 +6,7 @@ import javax.swing.{SwingUtilities, Timer}
 
 import scala.swing.{BorderPanel, Component}
 
-import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition}
+import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition, TextRange}
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
 import org.xast.xide.core.log.Log
@@ -35,6 +35,8 @@ final class TextEditorSession private (
       () => setDirty(true),
       language.map(SyntaxDocument(_, XideStyle.getCurrent().theme.syntax)),
       goToDefinition,
+      linkAt,
+      at => navigator.flatMap(_.complete(file, editor.getContent, at)),
    )
 
    private val activity: Timer = new Timer(TextEditorSession.activityMs, _ =>
@@ -61,6 +63,7 @@ final class TextEditorSession private (
       case Intent.Delete    => Right(editor.dispatch(EditorAction.Delete))
       case Intent.SelectAll => Right(editor.dispatch(EditorAction.SelectAll))
       case Intent.GoToDefinition => Right(goToDefinition(editor.caret))
+      case Intent.Complete => Right(editor.completeNow())
 
    override def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit =
       editor.showDiagnostics(source, found)
@@ -95,11 +98,11 @@ final class TextEditorSession private (
          editor.done()
 
          Option(result) match
-            case Some(Found(_, Vector(definition))) => show(definition)
-            case Some(Found(_, definitions)) if definitions.nonEmpty =>
+            case Some(Found(_, Vector(definition), _)) => show(definition)
+            case Some(Found(_, definitions, _)) if definitions.nonEmpty =>
                editor.choose(definitions.take(TextEditorSession.choices).map(definition => TextEditorSession.label(definition) -> (() => show(definition))))
-            case Some(Found(Some(name), _)) => editor.hint(s"Cannot find the definition of `$name`")
-            case Some(Found(None, _)) => editor.hint("There is no name here")
+            case Some(Found(Some(name), _, _)) => editor.hint(s"Cannot find the definition of `$name`")
+            case Some(Found(None, _, _)) => editor.hint("There is no name here")
 
             case None =>
                error match
@@ -108,6 +111,12 @@ final class TextEditorSession private (
                   case e =>
                      Log.error("Go to definition failed", e)
                      editor.hint("Go to definition failed, see the log")
+
+   private def linkAt(at: TextPosition): Option[CompletableFuture[Option[TextRange]]] =
+      navigator.flatMap(_.find(file, editor.getContent, at)).map: found =>
+         val range = found.thenApply(result => result.range.filter(_ => result.definitions.nonEmpty))
+         discard(range.whenComplete((_, _) => if range.isCancelled then discard(found.cancel(false))))
+         range
 
    private def show(definition: Definition): Unit =
       host.openFile(definition.file, Some(definition.range.start))
@@ -121,10 +130,12 @@ object TextEditorSession:
 
    private val choices = 30
    private val activityMs = 250
+   private val versioned = """[\w.-]+-\d+\.\d+[\w.+-]*"""
 
    private def label(definition: Definition): String =
       val parts = (0 until definition.file.getNameCount).map(definition.file.getName(_).toString)
-      val where = parts.takeRight(3).mkString("/")
+      val versioned = parts.lastIndexWhere(_.matches(TextEditorSession.versioned))
+      val where = (if definition.library && versioned >= 0 then parts.drop(versioned) else parts.takeRight(3)).mkString("/")
       s"${definition.container.fold("")(_ + "::")}${definition.name}   $where:${definition.range.start.line + 1}"
 
    def open(file: Path, host: EditorHost, languages: List[LanguageSupport], navigator: Option[Navigator]): Either[EditorError, TextEditorSession] =

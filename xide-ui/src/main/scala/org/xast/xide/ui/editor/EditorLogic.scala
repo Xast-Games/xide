@@ -181,6 +181,14 @@ object EditorLogic:
             List(Effect.TextChanged),
          )
 
+      case Replace(line, from, to, text) =>
+         val newState = state.copy(caret = state.caret.moveTo(line, to), selection = Selection(Position(line, from), Position(line, to)))
+            |> deleteSelection(pieceTable)
+            |> insertText(pieceTable, metrics, text)
+            |> ensureCaretVisible(metrics, pieceTable.lineCount)
+
+         (newState, List(Effect.TextChanged))
+
       case MousePressed(x, y, shift) =>
          if scrollbarVisible(metrics, pieceTable.lineCount) && isOverScrollbar(metrics, x) then
             val newState = state |> beginScrollbarDrag(metrics, pieceTable.lineCount, y)

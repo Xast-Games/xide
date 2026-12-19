@@ -13,7 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper
 import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
-import org.xast.xide.plugin.{Module, Symbols}
+import org.xast.xide.plugin.{Declarations, Module, Symbols, Target}
 
 object RustSymbols extends Symbols:
 
@@ -32,7 +32,7 @@ object RustSymbols extends Symbols:
             .map(CargoCheck.root)
 
    override def libraries(root: Path): List[Path] =
-      packages(root) ++ standard(root)
+      packages(root).map(_.dir) ++ standard(root)
 
    override def hints(text: String, name: String, at: TextPosition): List[String] =
       val line = text.linesIterator.drop(at.line).nextOption().getOrElse("")
@@ -53,6 +53,54 @@ object RustSymbols extends Symbols:
          val segments = inner.init ++ last
 
          Module(segments.lastOption.getOrElse(name), canonical(name) :: segments)
+
+   override def hidden(file: Path): Boolean =
+      crateOf(file.getParent).exists: (dir, _) =>
+         val src = dir.resolve("src")
+
+         file.startsWith(src) && {
+            val parts = src.relativize(file).iterator.asScala.map(_.toString).toList
+            val stem = parts.last.stripSuffix(".rs")
+            val names = parts.init ++ (if stem == "mod" || parts.size == 1 && (stem == "lib" || stem == "main") then Nil else List(stem))
+
+            names.indices.exists: i =>
+               val parent = names.take(i).foldLeft(src)(_.resolve(_))
+               val declaring =
+                  if i == 0 then List(src.resolve("lib.rs"), src.resolve("main.rs"))
+                  else List(parent.resolveSibling(s"${names(i - 1)}.rs"), parent.resolve("mod.rs"))
+
+               declaring.find(Files.isRegularFile(_)).exists(declarer => !exported(declarer, names(i)))
+         }
+
+   private def exported(declarer: Path, name: String): Boolean =
+      exports.getOrElseUpdate(declarer, {
+         val text = Try(Files.readString(declarer)).getOrElse("")
+         val modules = publicModules.findAllMatchIn(text).map(_.group(1))
+         val used = publicUses.findAllMatchIn(text).flatMap(found => heads(found.group(1).trim.stripPrefix("self::").trim))
+         (modules ++ used).toSet
+      }).contains(name)
+
+   private def heads(tree: String): List[String] =
+      if tree.startsWith("{") then
+         val parts = List.newBuilder[String]
+         var depth = 0
+         var start = 1
+
+         tree.indices.foreach: i =>
+            tree(i) match
+               case '{' => depth += 1
+               case '}' =>
+                  depth -= 1
+                  if depth == 0 then parts += tree.substring(start, i)
+               case ',' if depth == 1 =>
+                  parts += tree.substring(start, i)
+                  start = i + 1
+               case _ => ()
+
+         parts.result().flatMap(part => heads(part.trim))
+      else
+         val head = tree.takeWhile(char => Character.isJavaIdentifierPart(char))
+         if head.nonEmpty && tree.drop(head.length).trim.startsWith("::") then List(head) else Nil
 
    override def scope(text: String, name: String, at: TextPosition, module: List[String]): List[String] =
       val offset = Iterator.iterate(0)(i => text.indexOf('\n', i) + 1).drop(at.line).next() + at.column
@@ -86,10 +134,43 @@ object RustSymbols extends Symbols:
 
       path.reverse.dropWhile(_.headOption.exists(_.isUpper)).reverse
 
+   override def receiver(text: String, at: TextPosition, declarations: Declarations): Option[String] =
+      RustTypes.receiver(text, at, declarations)
+
+   override def normalize(text: String): String =
+      if !text.contains("const") then text
+      else unsupported.replaceAllIn(text, found => " " * found.matched.length)
+
+   override val keywords: List[String] = List(
+      "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for",
+      "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static",
+      "struct", "super", "trait", "true", "type", "unsafe", "use", "where", "while",
+   )
+
+   override def completion(text: String, at: TextPosition, module: List[String], declarations: Declarations): Target =
+      val line = text.linesIterator.drop(at.line).nextOption().getOrElse("")
+      val offset = Iterator.iterate(0)(i => text.indexOf('\n', i) + 1).drop(at.line).next() + at.column
+      val imports = Imports.of(text)
+
+      if declaring.findFirstIn(line.take(at.column)).isDefined then Target.Declared
+      else if RustTypes.afterDot(text, at) then Target.Members(RustTypes.receiver(text, at, declarations))
+      else
+         qualified.findFirstMatchIn(line.take(at.column)).map(_.group(1).split("::").toList) match
+            case Some(path) if path.last == "Self" => Target.Members(RustTypes.selfAt(text, at))
+            case Some(path) if path.last.headOption.exists(_.isUpper) => Target.Members(Some(path.last))
+            case Some(_) => Target.Inside(scope(text, "", at, module))
+            case None if imports.exists(_.positions.contains(offset)) => Target.Inside(scope(text, "", at, module))
+            case None => Target.Names(imports.map(_.name).filterNot(ignored))
+
+   private val unsupported = """\[const\]|~const\b|\bconst(?=\s+impl\b)|\bconst(?=\s+[\w:]+(?:<[^{;]*?>)?\s+for\b)""".r
+   private val declaring = """\b(?:fn|struct|enum|union|trait|type|mod|let|const|static|macro_rules!)\s+(?:mut\s+)?$""".r
    private val qualified = """((?:\w+::)+)\s*$""".r
    private val ignored = Set("crate", "self", "super", "as", "pub", "use")
    private val mapper = ObjectMapper()
    private val crates = TrieMap.empty[Path, Option[(Path, String)]]
+   private val exports = TrieMap.empty[Path, Set[String]]
+   private val publicModules = """\bpub\s+mod\s+(\w+)""".r
+   private val publicUses = """\bpub\s+use\s+([^;]+);""".r
    private val library = """(?ms)^\[lib\][^\[]*?^name\s*=\s*"([^"]+)"""".r
    private val packaged = """(?ms)^\[package\][^\[]*?^name\s*=\s*"([^"]+)"""".r
 
@@ -122,7 +203,7 @@ object RustSymbols extends Symbols:
       val rustup = Option(System.getenv("RUSTUP_HOME")).map(Path.of(_)).getOrElse(Path.of(System.getProperty("user.home"), ".rustup"))
       List(cargoHome.resolve("registry"), cargoHome.resolve("git"), rustup.toAbsolutePath.normalize).exists(file.startsWith)
 
-   private def packages(root: Path): List[Path] =
+   private def packages(root: Path): List[Crate] =
       val host = run(root, "rustc", "-vV").toOption.flatMap(_.linesIterator.collectFirst { case s"host: $triple" => triple.trim })
       val command = List("cargo", "metadata", "--format-version", "1", "--offline") ++ host.toList.flatMap(List("--filter-platform", _))
 
@@ -131,24 +212,30 @@ object RustSymbols extends Symbols:
             val metadata = mapper.readTree(output)
             val members = metadata.path("workspace_members").asScala.map(_.asText()).toSet
 
-            metadata.path("packages").asScala
+            val direct = metadata.path("resolve").path("nodes").asScala
+               .filter(node => members(node.path("id").asText()))
+               .flatMap(_.path("deps").asScala.map(_.path("pkg").asText()))
+               .toSet
+
+            val found = metadata.path("packages").asScala.toList
                .filterNot(node => members(node.path("id").asText()))
-               .map(node => Path.of(node.path("manifest_path").asText()).getParent)
-               .toList
+               .map(node => Crate(node.path("name").asText(), node.path("version").asText(), Path.of(node.path("manifest_path").asText()).getParent, direct(node.path("id").asText())))
+
+            Crate.newest(found)
 
          case Left(problem) =>
             val found = downloaded(root)
             Log.warn(s"`cargo metadata` failed in `$root` ($problem), indexing ${found.size} downloaded crates from Cargo.lock instead")
             found
 
-   private def downloaded(root: Path): List[Path] =
+   private def downloaded(root: Path): List[Crate] =
       val lock = root.resolve("Cargo.lock")
       val text = Try(Files.readString(lock)).getOrElse("")
       val registries = children(cargoHome.resolve("registry").resolve("src"))
       val checkouts = children(cargoHome.resolve("git").resolve("checkouts"))
 
-      locked.findAllMatchIn(text).toList.flatMap: found =>
-         Option(found.group(3)).toList.flatMap:
+      val found = locked.findAllMatchIn(text).toList.flatMap: found =>
+         val dirs = Option(found.group(3)).toList.flatMap:
             case source if source.startsWith("registry+") =>
                registries.map(_.resolve(s"${found.group(1)}-${found.group(2)}")).filter(Files.isDirectory(_))
 
@@ -157,7 +244,10 @@ object RustSymbols extends Symbols:
                checkouts.map(_.resolve(revision)).filter(Files.isDirectory(_))
 
             case _ => Nil
-      .distinct
+
+         dirs.map(Crate(found.group(1), found.group(2), _, direct = false))
+
+      Crate.newest(found).distinct
 
    private def children(dir: Path): List[Path] =
       Try(Using.resource(Files.list(dir))(_.iterator.asScala.filter(Files.isDirectory(_)).toList)).getOrElse(Nil)
@@ -181,6 +271,20 @@ object RustSymbols extends Symbols:
          finally
             discard(Files.deleteIfExists(errors))
       .toEither.left.map(_.toString).flatten
+
+final case class Crate(name: String, version: String, dir: Path, direct: Boolean)
+
+object Crate:
+
+   def newest(crates: List[Crate]): List[Crate] =
+      crates.groupBy(_.name).values.toList.flatMap: same =>
+         val used = same.filter(_.direct)
+         if same.size == 1 then same else if used.nonEmpty then used else List(same.maxBy(crate => order(crate.version)))
+      .sortBy(crate => crates.indexOf(crate))
+
+   private def order(version: String): (Int, Int, Int) =
+      val parts = version.split("[.+-]").map(_.takeWhile(_.isDigit)).map(part => if part.isEmpty then 0 else part.toInt) ++ Array(0, 0, 0)
+      (parts(0), parts(1), parts(2))
 
 final case class Import(name: String, path: List[String], positions: List[Int])
 

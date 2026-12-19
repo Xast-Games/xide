@@ -10,3 +10,4 @@ enum Intent:
    case Delete
    case SelectAll
    case GoToDefinition
+   case Complete

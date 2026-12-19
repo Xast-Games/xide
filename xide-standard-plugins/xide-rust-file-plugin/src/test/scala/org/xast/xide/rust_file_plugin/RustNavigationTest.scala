@@ -66,6 +66,32 @@ class RustNavigationTest extends munit.FunSuite:
         |fn pick(x: Option<i32>) -> i32 { match x { None => 0, Some(v) => v } }
         |""".stripMargin
 
+   private val typed =
+      """struct Device { queue: Queue }
+        |struct Queue;
+        |struct Other;
+        |trait Runner { fn run(&self); }
+        |impl Queue { fn submit(&self) {} }
+        |impl Device { fn new() -> Result<Self, String> { todo!() } fn queue(&self) -> &Queue { &self.queue } fn submit(&self) {} }
+        |impl Other { fn submit(&self) {} fn go(&self) { self.submit(); } }
+        |fn make() -> Device { todo!() }
+        |fn generic<T: Runner>(t: T) { t.run(); }
+        |fn main() -> Result<(), String> {
+        |    let d = Device::new()?;
+        |    d.queue.submit();
+        |    d.queue().submit();
+        |    let o: Other = Other;
+        |    o.submit();
+        |    make().submit();
+        |    let v: Vec<Other> = Vec::new();
+        |    for x in v.iter() { x.submit(); }
+        |    let m: Option<Box<Device>> = None;
+        |    m.unwrap().submit();
+        |    if let Some(found) = v.first() { found.submit(); }
+        |    Ok(())
+        |}
+        |""".stripMargin
+
    private val project = FunFixture[Path](
       setup = _ =>
          val root = Files.createTempDirectory("xide-navigation").toRealPath()
@@ -77,7 +103,7 @@ class RustNavigationTest extends munit.FunSuite:
          Files.writeString(root.resolve("src/geometry/shapes.rs"), shapes)
          root,
       teardown = root =>
-         Files.walk(root).sorted(java.util.Comparator.reverseOrder()).forEach(Files.delete),
+         TempDirs.delete(root),
    )
 
    private def find(root: Path, line: Int, word: String, nth: Int = 0): Vector[Definition] =
@@ -191,3 +217,66 @@ class RustNavigationTest extends munit.FunSuite:
    test("use declarations are read with groups, self and renames"):
       val text = "use std::{io::{self, Read as R}, thread::sleep};\nuse crate::a::*;\n"
       assertEquals(Imports.of(text).map(i => i.name -> i.path), List("io" -> List("std", "io"), "R" -> List("std", "io", "Read"), "sleep" -> List("std", "thread", "sleep")))
+
+   project.test("a method goes to the type of the value it is called on"): root =>
+      def owner(line: Int, word: String, nth: Int = 0) =
+         findIn(root, typed, line, word, nth).definitions.map(definition => (definition.container, definition.range.start.line))
+
+      assertEquals(owner(11, "submit"), Vector((Some("Queue"), 4)))
+      assertEquals(owner(12, "submit"), Vector((Some("Queue"), 4)))
+      assertEquals(owner(14, "submit"), Vector((Some("Other"), 6)))
+      assertEquals(owner(15, "submit"), Vector((Some("Device"), 5)))
+      assertEquals(owner(17, "submit"), Vector((Some("Other"), 6)))
+      assertEquals(owner(19, "submit"), Vector((Some("Device"), 5)))
+      assertEquals(owner(20, "submit"), Vector((Some("Other"), 6)))
+      assertEquals(owner(6, "submit", nth = 1), Vector((Some("Other"), 6)))
+      assertEquals(owner(8, "run"), Vector((Some("Runner"), 3)))
+
+   test("declared types are read through references, smart pointers and generics"):
+      assertEquals(Ty.parse("&'a mut Box<Device>"), Some(Ty("Device", Nil)))
+      assertEquals(Ty.parse("Result<Arc<Mutex<Queue>>, Error>").map(_.inner), Some(Some(Ty("Mutex", List(Ty("Queue", Nil))))))
+      assertEquals(Ty.parse("&[wgpu::Buffer]").flatMap(_.element), Some(Ty("Buffer", Nil)))
+      assertEquals(Ty.parse("(u8, u8)"), None)
+
+   test("of several versions of a crate only the one the project uses is indexed, otherwise the newest"):
+      def crate(name: String, version: String, direct: Boolean = false) = Crate(name, version, Path.of(s"/r/$name-$version"), direct)
+
+      val crates = List(
+         crate("glam", "0.30.10"), crate("glam", "0.33.2", direct = true), crate("glam", "0.31.1"),
+         crate("rand", "0.8.5"), crate("rand", "0.9.10"), crate("rand", "0.9.2"),
+         crate("log", "0.4.20"),
+      )
+
+      assertEquals(Crate.newest(crates).map(c => s"${c.name}-${c.version}"), List("glam-0.33.2", "rand-0.9.10", "log-0.4.20"))
+
+   test("a library type is found where other crates can reach it, not in a private module or as an associated type of an impl"):
+      val root = Files.createTempDirectory("xide-visibility").toRealPath()
+
+      try
+         val lib = root.resolve("lib")
+         Files.createDirectories(lib.resolve("src/f32"))
+         Files.createDirectories(lib.resolve("src/swizzles"))
+         Files.writeString(lib.resolve("Cargo.toml"), "[package]\nname = \"geom\"\n")
+         Files.writeString(lib.resolve("src/lib.rs"), "mod deref;\nmod swizzles;\npub mod f32;\npub use self::f32::*;\npub use swizzles::{Swizzles};\n")
+         Files.writeString(lib.resolve("src/deref.rs"), "pub struct Point<T> { pub x: T }\n")
+         Files.writeString(lib.resolve("src/f32/mod.rs"), "mod point;\npub use point::*;\n")
+         Files.writeString(lib.resolve("src/f32/point.rs"), "pub struct Point { pub x: f32 }\npub struct Other;\n")
+         Files.writeString(lib.resolve("src/swizzles/mod.rs"), "pub trait Swizzles { type Point; }\nimpl Swizzles for Other { type Point = Other; }\n")
+
+         assert(RustSymbols.hidden(lib.resolve("src/deref.rs")))
+         assert(!RustSymbols.hidden(lib.resolve("src/f32/point.rs")))
+         assert(!RustSymbols.hidden(lib.resolve("src/swizzles/mod.rs")))
+
+         val core = Path.of(sys.process.Process(Seq("rustc", "--print", "sysroot")).!!.trim, "lib/rustlib/src/rust/library/core/src")
+         assert(!RustSymbols.hidden(core.resolve("iter/traits/iterator.rs")), "re-exported from a nested group")
+
+         val app = root.resolve("app")
+         Files.createDirectories(app.resolve("src"))
+         Files.writeString(app.resolve("Cargo.toml"), "[package]\nname = \"app\"\n\n[dependencies]\ngeom = { path = \"../lib\" }\n")
+         val main = "use geom::Point;\nfn main(p: Point) {}\n"
+         Files.writeString(app.resolve("src/main.rs"), main)
+
+         val found = findIn(app, main, 1, "Point").definitions
+         assertEquals(found.map(d => lib.relativize(d.file).toString -> d.range.start.line), Vector("src/f32/point.rs" -> 0))
+      finally
+         TempDirs.delete(root)

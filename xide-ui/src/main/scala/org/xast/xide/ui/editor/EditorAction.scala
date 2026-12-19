@@ -19,6 +19,7 @@ enum EditorAction:
    case Cut
    case RequestPaste
    case Paste(pastedText: String)
+   case Replace(line: Int, from: Int, to: Int, text: String)
    case Undo
    case Redo
 

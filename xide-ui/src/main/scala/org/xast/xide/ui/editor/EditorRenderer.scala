@@ -5,7 +5,7 @@ import scala.swing.Graphics2D
 import java.awt.Color
 import java.awt.Rectangle
 
-import org.xast.xide.core.diagnostic.{Diagnostic, Severity}
+import org.xast.xide.core.diagnostic.{Diagnostic, Severity, TextRange}
 import org.xast.xide.ui.syntax.{Highlight, SyntaxDocument}
 
 object EditorRenderer:
@@ -17,6 +17,7 @@ object EditorRenderer:
       metrics: EditorStyleMetrics,
       syntax: Option[SyntaxDocument],
       diagnostics: Iterable[Diagnostic],
+      link: Option[TextRange],
    ): Unit =
       val width = metrics.size.width
       val height = metrics.size.height
@@ -43,6 +44,7 @@ object EditorRenderer:
       paintSelection(contentG, pieceTable, state, metrics, firstVisibleLine, lastVisibleLine, lineHeight)
       paintText(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, syntax)
       paintDiagnostics(contentG, metrics, pieceTable, lineHeight, firstVisibleLine, lastVisibleLine, diagnostics)
+      link.foreach(paintLink(contentG, metrics, lineHeight, _))
       paintCaret(contentG, state, metrics)
       contentG.dispose()
 
@@ -119,6 +121,14 @@ object EditorRenderer:
 
          g.setColor(severityColor(diagnostic.severity))
          paintWave(g, x, if width == 0 then charWidth else width, y)
+
+   def paintLink(g: Graphics2D, metrics: EditorStyleMetrics, lineHeight: Int, range: TextRange): Unit =
+      val charWidth = metrics.fontMetrics.charWidth('W')
+      val y = lineHeight * range.start.line + metrics.fontMetrics.getAscent() + 2
+      val until = if range.end.line == range.start.line then range.end.column else range.start.column + 1
+
+      g.setColor(metrics.fontColor)
+      g.fillRect(range.start.column * charWidth, y, (until - range.start.column) * charWidth, 1)
 
    def paintWave(g: Graphics2D, x: Int, width: Int, y: Int): Unit =
       val step = 3

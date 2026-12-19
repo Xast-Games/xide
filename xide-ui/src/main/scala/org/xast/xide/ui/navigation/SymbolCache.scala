@@ -56,7 +56,7 @@ final class SymbolCache(dir: Path, queries: String):
 
 object SymbolCache:
 
-   private val version = 2
+   private val version = 4
 
    def of(tree: SymbolTree): SymbolCache =
       SymbolCache(XideDirs.cache.resolve("symbols").resolve(tree.support.id.value), hash(tree.symbols.definitions))
@@ -68,6 +68,7 @@ object SymbolCache:
       out.writeUTF(definition.name)
       out.writeUTF(definition.kind)
       out.writeUTF(definition.container.getOrElse(""))
+      out.writeUTF(definition.signature.getOrElse(""))
       out.writeInt(definition.range.start.line)
       out.writeInt(definition.range.start.column)
       out.writeInt(definition.range.end.line)
@@ -77,10 +78,11 @@ object SymbolCache:
       val name = in.readUTF()
       val kind = in.readUTF()
       val container = Option(in.readUTF()).filter(_.nonEmpty)
+      val signature = Option(in.readUTF()).filter(_.nonEmpty).map(_.intern)
       val start = TextPosition(in.readInt(), in.readInt())
       val end = TextPosition(in.readInt(), in.readInt())
 
-      Definition(name, file, TextRange(start, end), kind, container, library = true)
+      Definition(name, file, TextRange(start, end), kind, container, library = true, signature)
 
 final case class Fingerprint(files: Int, size: Long, modified: Long):
 

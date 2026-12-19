@@ -141,9 +141,18 @@ final class AppCommands(
       run     = _ => dispatch(AppEvent.IntentRequested(Intent.GoToDefinition)),
    )
 
+   val complete: Command = Command(
+      id      = CommandId("xide.complete"),
+      title   = "Complete",
+      keys    = Some(Keys.ctrl(VK_SPACE)),
+      scope   = Scope.Editor,
+      enabled = hasTab,
+      run     = _ => dispatch(AppEvent.IntentRequested(Intent.Complete)),
+   )
+
    val all: List[Command] = List(
       newFile, openFile, openFolder, openLatest, save, saveAll, exit,
-      undo, redo, cut, copy, paste, delete, selectAll, goToDefinition,
+      undo, redo, cut, copy, paste, delete, selectAll, goToDefinition, complete,
    )
 
    val editMenu: List[MenuEntry] = List(
@@ -158,6 +167,7 @@ final class AppCommands(
       MenuEntry.Item(selectAll),
       MenuEntry.Separator,
       MenuEntry.Item(goToDefinition),
+      MenuEntry.Item(complete),
    )
 
    def open(workspace: Workspace): Unit = workspace match
