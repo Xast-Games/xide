@@ -56,7 +56,7 @@ final class SymbolCache(dir: Path, queries: String):
 
 object SymbolCache:
 
-   private val version = 4
+   private val version = 6
 
    def of(tree: SymbolTree): SymbolCache =
       SymbolCache(XideDirs.cache.resolve("symbols").resolve(tree.support.id.value), hash(tree.symbols.definitions))

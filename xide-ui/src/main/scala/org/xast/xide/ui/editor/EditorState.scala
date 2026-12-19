@@ -32,6 +32,10 @@ case class EditorState(
    hoveringScrollbar: Boolean = false,
    caretVisible: Boolean = true,
    gutterWidth: Int = EditorStyleMetrics.defaultGutterWidth,
+   indentUnit: String = "    ",
+   lineComment: Option[String] = None,
+   selectUnit: SelectUnit = SelectUnit.Char,
+   selectOrigin: Option[(Position, Position)] = None,
 ):
 
    def mapCaret(f: Caret => Caret): EditorState = 
@@ -159,3 +163,8 @@ object Scroll:
 
    def zero: Scroll =
       Scroll(0)
+
+enum SelectUnit:
+   case Char
+   case Word
+   case Line

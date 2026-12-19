@@ -24,6 +24,9 @@ class MutablePieceTable(val content: String):
      */
    def lines: ArrayBuffer[String] = lineCache
 
+   def hasPendingEdits: Boolean =
+      pending.nonEmpty
+
    def drainEdits(): Vector[Edit] =
       val edits = pending.toVector; 
       pending.clear(); 

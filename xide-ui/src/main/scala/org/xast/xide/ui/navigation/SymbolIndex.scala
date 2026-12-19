@@ -95,7 +95,7 @@ final class SymbolIndex(val root: Path, tree: SymbolTree, workers: ExecutorServi
       (name, container) =>
          (own.iterator ++ lookup(name, file).sortBy(_.library).iterator)
             .filter(definition => definition.name == name && definition.container == container)
-            .map(definition => Declaration(definition.name, definition.kind, definition.container, definition.signature))
+            .map(definition => Declaration(definition.name, definition.kind, definition.container, definition.signature, definition.library))
             .toList
 
    def owns(file: Path): Boolean =

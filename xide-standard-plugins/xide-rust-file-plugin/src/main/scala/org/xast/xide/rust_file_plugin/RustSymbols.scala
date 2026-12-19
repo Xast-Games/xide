@@ -7,6 +7,7 @@ import java.util.concurrent.TimeUnit
 import scala.collection.concurrent.TrieMap
 import scala.jdk.CollectionConverters.*
 import scala.util.{Try, Using}
+import scala.util.matching.Regex
 
 import com.fasterxml.jackson.databind.ObjectMapper
 
@@ -24,7 +25,7 @@ object RustSymbols extends Symbols:
       RustLanguage.resource("queries/rust/xide-locals.scm")
 
    override def root(file: Path): Option[Path] =
-      if foreign(file) then None
+      if external(file) then None
       else
          Iterator.iterate(file.getParent)(_.getParent)
             .takeWhile(_ != null)
@@ -106,8 +107,46 @@ object RustSymbols extends Symbols:
       val offset = Iterator.iterate(0)(i => text.indexOf('\n', i) + 1).drop(at.line).next() + at.column
       val imports = Imports.of(text)
       val line = text.linesIterator.drop(at.line).nextOption().getOrElse("")
+      val resolve = resolver(text, imports, module)
 
-      def resolve(path: List[String], depth: Int = 0): List[String] = path match
+      val path = imports.find(_.positions.contains(offset)) match
+         case Some(found) =>
+            val before = found.path.take(found.positions.indexOf(offset))
+            if before.isEmpty then Nil else resolve(before, 4)
+
+         case None if s"\\bmod\\s+$name\\s*;".r.findFirstIn(line).isDefined =>
+            module
+
+         case None =>
+            qualified.findFirstMatchIn(line.take(at.column)).map(_.group(1).split("::").toList) match
+               case Some(qualifier) => resolve(qualifier, 0)
+               case None =>
+                  imports.find(_.name == name) match
+                     case Some(found) => resolve(found.path.init, 0)
+                     case None if !defines(text, name) => Prelude.modules.getOrElse(name, Nil)
+                     case None => Nil
+
+      path.reverse.dropWhile(_.headOption.exists(_.isUpper)).reverse
+
+   override def origin(text: String, name: String, module: List[String]): List[String] =
+      if name.startsWith("[") || Ty.primitives(name) then List("std")
+      else
+         val imports = Imports.of(text)
+
+         imports.find(_.name == name) match
+            case Some(found) => resolver(text, imports, module)(found.path.init, 0)
+            case None if defines(text, name) => module
+            case None => Prelude.modules.getOrElse(name, Nil)
+
+   override def expected(text: String, at: TextPosition): Option[String] =
+      val line = text.linesIterator.drop(at.line).nextOption().getOrElse("")
+      Option.when(attribute.matches(line.take(at.column)) || line.drop(at.column).dropWhile(Character.isJavaIdentifierPart).startsWith("!"))("macro")
+
+   override def offTarget(file: Path): Boolean =
+      (0 until file.getNameCount).exists(i => Platform.foreign(file.getName(i).toString.stripSuffix(".rs")))
+
+   private def resolver(text: String, imports: List[Import], module: List[String]): (List[String], Int) => List[String] =
+      def resolve(path: List[String], depth: Int): List[String] = path match
          case "crate" :: rest => module.take(1) ++ rest
          case "self" :: rest  => module ++ rest
          case "super" :: _    =>
@@ -119,27 +158,29 @@ object RustSymbols extends Symbols:
          case first :: rest => canonical(first) :: rest
          case Nil => Nil
 
-      val path = imports.find(_.positions.contains(offset)) match
-         case Some(found) =>
-            val before = found.path.take(found.positions.indexOf(offset))
-            if before.isEmpty then Nil else resolve(before, depth = 4)
-
-         case None if s"\\bmod\\s+$name\\s*;".r.findFirstIn(line).isDefined =>
-            module
-
-         case None =>
-            qualified.findFirstMatchIn(line.take(at.column)).map(_.group(1).split("::").toList) match
-               case Some(qualifier) => resolve(qualifier)
-               case None => imports.find(_.name == name).fold(Nil)(found => resolve(found.path.init))
-
-      path.reverse.dropWhile(_.headOption.exists(_.isUpper)).reverse
+      resolve
 
    override def receiver(text: String, at: TextPosition, declarations: Declarations): Option[String] =
       RustTypes.receiver(text, at, declarations)
 
    override def normalize(text: String): String =
-      if !text.contains("const") then text
-      else unsupported.replaceAllIn(text, found => " " * found.matched.length)
+      val plain = if !text.contains("const") then text else unsupported.replaceAllIn(text, found => " " * found.matched.length)
+
+      if !plain.contains("macro ") then plain
+      else
+         decorative.replaceAllIn(plain, found =>
+            val keyword = "macro_rules!"
+            val above = Option(found.group(1)).getOrElse("")
+            val header = found.group(2)
+            val name = found.group(3)
+            val tail = " " * (found.end - found.end(3))
+            val replaced =
+               if header.length > keyword.length then above + " " * (header.length - keyword.length - 1) + keyword + " " + name + tail
+               else if above.length > keyword.length then keyword.padTo(above.length - 1, ' ') + "\n" + " " * header.length + name + tail
+               else found.matched
+
+            Regex.quoteReplacement(replaced),
+         )
 
    override val keywords: List[String] = List(
       "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern", "false", "fn", "for",
@@ -153,18 +194,20 @@ object RustSymbols extends Symbols:
       val imports = Imports.of(text)
 
       if declaring.findFirstIn(line.take(at.column)).isDefined then Target.Declared
-      else if RustTypes.afterDot(text, at) then Target.Members(RustTypes.receiver(text, at, declarations))
+      else if RustTypes.afterDot(text, at) then Target.Members(RustTypes.receivers(text, at, declarations))
       else
          qualified.findFirstMatchIn(line.take(at.column)).map(_.group(1).split("::").toList) match
-            case Some(path) if path.last == "Self" => Target.Members(RustTypes.selfAt(text, at))
-            case Some(path) if path.last.headOption.exists(_.isUpper) => Target.Members(Some(path.last))
+            case Some(path) if path.last == "Self" => Target.Members(RustTypes.selfAt(text, at).toList)
+            case Some(path) if path.last.headOption.exists(_.isUpper) => Target.Members(List(path.last))
             case Some(_) => Target.Inside(scope(text, "", at, module))
             case None if imports.exists(_.positions.contains(offset)) => Target.Inside(scope(text, "", at, module))
             case None => Target.Names(imports.map(_.name).filterNot(ignored))
 
+   private val decorative = """(?m)^([ \t]*#!?\[[^\n]*\][ \t]*\n)?([ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?macro[ \t]+)(\w+)[ \t]*\([^)\n]*\)""".r
    private val unsupported = """\[const\]|~const\b|\bconst(?=\s+impl\b)|\bconst(?=\s+[\w:]+(?:<[^{;]*?>)?\s+for\b)""".r
    private val declaring = """\b(?:fn|struct|enum|union|trait|type|mod|let|const|static|macro_rules!)\s+(?:mut\s+)?$""".r
    private val qualified = """((?:\w+::)+)\s*$""".r
+   private val attribute = """.*#!?\[\s*(?:derive\s*\(\s*(?:[\w:]+\s*,\s*)*)?""".r
    private val ignored = Set("crate", "self", "super", "as", "pub", "use")
    private val mapper = ObjectMapper()
    private val crates = TrieMap.empty[Path, Option[(Path, String)]]
@@ -176,6 +219,9 @@ object RustSymbols extends Symbols:
 
    private def canonical(name: String): String =
       if name == "core" || name == "alloc" then "std" else name
+
+   private def defines(text: String, name: String): Boolean =
+      s"\\b(?:struct|enum|union|trait|type|fn|const|static|mod|macro_rules!)\\s+$name\\b".r.findFirstIn(text).isDefined
 
    private def declared(text: String, name: String): Boolean =
       s"\\bmod\\s+$name\\b".r.findFirstIn(text).isDefined
@@ -199,7 +245,7 @@ object RustSymbols extends Symbols:
    private def cargoHome: Path =
       Option(System.getenv("CARGO_HOME")).map(Path.of(_)).getOrElse(Path.of(System.getProperty("user.home"), ".cargo")).toAbsolutePath.normalize
 
-   private def foreign(file: Path): Boolean =
+   private def external(file: Path): Boolean =
       val rustup = Option(System.getenv("RUSTUP_HOME")).map(Path.of(_)).getOrElse(Path.of(System.getProperty("user.home"), ".rustup"))
       List(cargoHome.resolve("registry"), cargoHome.resolve("git"), rustup.toAbsolutePath.normalize).exists(file.startsWith)
 
@@ -344,3 +390,63 @@ object Imports:
                      else (path, segment._1)
 
                   List(Import(alias.getOrElse(name), kept.map(_._1), path.map(_._2)))
+
+object Prelude:
+
+   private val groups: List[(List[String], List[String])] = List(
+      List("std", "option")  -> List("Option", "Some", "None"),
+      List("std", "result")  -> List("Result", "Ok", "Err"),
+      List("std", "vec")     -> List("Vec"),
+      List("std", "string")  -> List("String", "ToString"),
+      List("std", "boxed")   -> List("Box"),
+      List("std", "marker")  -> List("Copy", "Send", "Sync", "Sized", "Unpin"),
+      List("std", "clone")   -> List("Clone"),
+      List("std", "default") -> List("Default"),
+      List("std", "cmp")     -> List("PartialEq", "Eq", "PartialOrd", "Ord"),
+      List("std", "convert") -> List("AsRef", "AsMut", "From", "Into", "TryFrom", "TryInto"),
+      List("std", "borrow")  -> List("ToOwned"),
+      List("std", "ops")     -> List("Drop", "Fn", "FnMut", "FnOnce"),
+      List("std", "iter")    -> List("Iterator", "IntoIterator", "Extend", "FromIterator", "DoubleEndedIterator", "ExactSizeIterator"),
+      List("std", "mem")     -> List("drop"),
+      List("std", "fmt")     -> List("Debug"),
+      List("std", "hash")    -> List("Hash"),
+      List("std", "macros")  -> List(
+         "panic", "println", "print", "eprintln", "eprint", "format", "vec", "assert", "assert_eq", "assert_ne",
+         "debug_assert", "debug_assert_eq", "debug_assert_ne", "write", "writeln", "todo", "unimplemented",
+         "unreachable", "matches", "dbg", "derive", "format_args", "concat", "stringify", "include_str", "env", "cfg",
+      ),
+   )
+
+   val modules: Map[String, List[String]] =
+      groups.flatMap((module, names) => names.map(_ -> module)).toMap
+
+
+object Platform:
+
+   private val os = System.getProperty("os.name").toLowerCase
+   private val arch = System.getProperty("os.arch").toLowerCase
+
+   private val systems = Map(
+      "linux"   -> Set("linux", "unix", "freedesktop", "x11", "wayland"),
+      "windows" -> Set("windows", "win", "win32", "dx12", "dx11", "d3d12", "d3d11"),
+      "mac"     -> Set("macos", "apple", "darwin", "unix", "metal", "cocoa"),
+   )
+
+   private val elsewhere = Set(
+      "android", "ios", "fuchsia", "itron", "sgx", "xous", "hermit", "solid", "teeos", "uefi", "wasi", "zkvm", "unsupported",
+      "no_threads", "vxworks", "redox", "emscripten", "freebsd", "netbsd", "openbsd", "dragonfly", "haiku", "horizon",
+      "illumos", "solaris", "trusty", "motor", "vexos", "wasm", "wasm32", "wasm64", "webgpu", "web", "web_sys", "js",
+   )
+
+   private val architectures = Map(
+      "x86_64"  -> Set("x86_64", "x86", "sse2", "sse41", "avx", "avx2"),
+      "aarch64" -> Set("aarch64", "arm", "neon"),
+   )
+
+   val foreign: Set[String] =
+      val system = systems.keys.find(os.contains).getOrElse("linux")
+      val processor = if arch == "amd64" || arch == "x86_64" then "x86_64" else if arch == "aarch64" || arch == "arm64" then "aarch64" else arch
+      val native = systems(system) ++ architectures.getOrElse(processor, Set.empty)
+      val simd = if processor == "x86_64" then Set("coresimd", "scalar") else Set("coresimd")
+
+      (elsewhere ++ systems.values.flatten ++ architectures.values.flatten ++ simd ++ Set("riscv64", "powerpc", "powerpc64", "mips", "loongarch64", "s390x")) -- native

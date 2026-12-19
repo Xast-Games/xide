@@ -37,6 +37,7 @@ final class TextEditorSession private (
       goToDefinition,
       linkAt,
       at => navigator.flatMap(_.complete(file, editor.getContent, at)),
+      language.flatMap(_.support.lineComment),
    )
 
    private val activity: Timer = new Timer(TextEditorSession.activityMs, _ =>

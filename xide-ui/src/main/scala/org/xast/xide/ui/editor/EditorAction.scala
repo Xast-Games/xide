@@ -12,6 +12,15 @@ enum EditorAction:
    case MoveDown(shift: Boolean)
    case PressHome(shift: Boolean)
    case PressEnd(shift: Boolean)
+   case MoveWordLeft(shift: Boolean)
+   case MoveWordRight(shift: Boolean)
+   case DocumentStart(shift: Boolean)
+   case DocumentEnd(shift: Boolean)
+   case DeleteWordLeft
+   case DeleteWordRight
+   case Indent
+   case Outdent
+   case ToggleComment
    case GoTo(line: Int, ch: Int)
 
    case SelectAll
@@ -23,7 +32,7 @@ enum EditorAction:
    case Undo
    case Redo
 
-   case MousePressed(x: Int, y: Int, shift: Boolean)
+   case MousePressed(x: Int, y: Int, shift: Boolean, clicks: Int = 1)
    case MouseMoved(x: Int, y: Int)
    case MouseDragged(x: Int, y: Int)
    case MouseReleased(x: Int, y: Int)

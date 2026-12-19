@@ -92,6 +92,29 @@ class RustNavigationTest extends munit.FunSuite:
         |}
         |""".stripMargin
 
+   private val chained =
+      """struct Queue;
+        |struct Other;
+        |struct Pair(Queue, Other);
+        |struct Holder(Other);
+        |struct Wrapper { inner: Vec<Other> }
+        |impl std::ops::Deref for Holder { type Target = Queue; fn deref(&self) -> &Queue { todo!() } }
+        |impl Queue { fn submit(&self) {} }
+        |impl Other { fn submit(&self) {} fn scale(self, by: f32) -> Other { self } }
+        |impl Pair { fn go(&self) { self.0.submit(); self.1.submit(); } }
+        |fn main() {
+        |    let w = Wrapper { inner: Vec::new() };
+        |    w.inner.iter().map(|o| o.scale(2.0)).for_each(|o| o.submit());
+        |    for (i, o) in w.inner.iter().enumerate() { o.submit(); }
+        |    let h = Holder(Other);
+        |    h.submit();
+        |    let pair = (Queue, Other);
+        |    pair.1.submit();
+        |    let first = w.inner.iter().filter(|o| true).next().unwrap();
+        |    first.submit();
+        |}
+        |""".stripMargin
+
    private val project = FunFixture[Path](
       setup = _ =>
          val root = Files.createTempDirectory("xide-navigation").toRealPath()
@@ -181,9 +204,10 @@ class RustNavigationTest extends munit.FunSuite:
       val found = findIn(root, patterns, 16, "None").definitions
       assert(found.nonEmpty && found.forall(_.kind != "local"), found)
 
-   project.test("attribute names, the arguments of attributes other than derive and the underscore have nothing to go to"): root =>
-      assertEquals(findIn(root, patterns, 3, "inline").name, None)
-      assertEquals(findIn(root, patterns, 0, "derive").name, None)
+   project.test("attribute names go to macros only, the arguments of attributes other than derive and the underscore have nothing to go to"): root =>
+      assertEquals(findIn(root, patterns, 3, "inline").definitions, Vector.empty)
+      assert(findIn(root, patterns, 0, "derive").definitions.forall(_.kind == "macro"))
+      assert(findIn(root, patterns, 0, "Debug").definitions.forall(_.kind == "macro"))
       assertEquals(findIn(root, patterns, 9, "_").name, None)
       assertEquals(findIn(root, patterns, 0, "Clone").name, Some("Clone"))
 
@@ -232,11 +256,24 @@ class RustNavigationTest extends munit.FunSuite:
       assertEquals(owner(6, "submit", nth = 1), Vector((Some("Other"), 6)))
       assertEquals(owner(8, "run"), Vector((Some("Runner"), 3)))
 
+   project.test("types flow through tuple fields, iterator chains, closure parameters and Deref"): root =>
+      def owner(line: Int, word: String, nth: Int = 0) =
+         findIn(root, chained, line, word, nth).definitions.map(_.container)
+
+      assertEquals(owner(8, "submit"), Vector(Some("Queue")))
+      assertEquals(owner(8, "submit", nth = 1), Vector(Some("Other")))
+      assertEquals(owner(11, "scale"), Vector(Some("Other")))
+      assertEquals(owner(11, "submit"), Vector(Some("Other")))
+      assertEquals(owner(12, "submit"), Vector(Some("Other")))
+      assertEquals(owner(14, "submit"), Vector(Some("Queue")))
+      assertEquals(owner(16, "submit"), Vector(Some("Other")))
+      assertEquals(owner(18, "submit"), Vector(Some("Other")))
+
    test("declared types are read through references, smart pointers and generics"):
       assertEquals(Ty.parse("&'a mut Box<Device>"), Some(Ty("Device", Nil)))
       assertEquals(Ty.parse("Result<Arc<Mutex<Queue>>, Error>").map(_.inner), Some(Some(Ty("Mutex", List(Ty("Queue", Nil))))))
       assertEquals(Ty.parse("&[wgpu::Buffer]").flatMap(_.element), Some(Ty("Buffer", Nil)))
-      assertEquals(Ty.parse("(u8, u8)"), None)
+      assertEquals(Ty.parse("(u8, u8)"), Some(Ty("()", List(Ty("u8", Nil), Ty("u8", Nil)))))
 
    test("of several versions of a crate only the one the project uses is indexed, otherwise the newest"):
       def crate(name: String, version: String, direct: Boolean = false) = Crate(name, version, Path.of(s"/r/$name-$version"), direct)

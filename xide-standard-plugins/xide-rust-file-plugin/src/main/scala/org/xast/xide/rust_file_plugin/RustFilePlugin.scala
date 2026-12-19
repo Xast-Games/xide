@@ -30,6 +30,8 @@ object RustLanguage extends LanguageSupport:
       highlights = resource("queries/rust/xide-highlights.scm") + "\n" + resource("queries/rust/highlights.scm"),
    )
 
+   override def lineComment: Option[String] = Some("//")
+
    override def checker: Option[Checker] = Some(CargoCheck)
 
    override def symbols: Option[Symbols] = Some(RustSymbols)

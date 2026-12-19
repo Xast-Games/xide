@@ -71,19 +71,56 @@ object EditorLogic:
       action: EditorAction,
    ): Effectful[EditorState] = action match
       case TypeChar(c) =>
-         val newState = state
-            |> when(_.selection.nonEmpty, deleteSelection(pieceTable))
-            |> insertChar(pieceTable, c)
-            |> ensureCaretVisible(metrics, pieceTable.lineCount)
-
-         (newState, List(Effect.TextChanged))
+         changing(pieceTable)(state |> typeChar(pieceTable, c) |> ensureCaretVisible(metrics, pieceTable.lineCount))
 
       case Backspace => 
          val newState = state
-            |> whenElse(_.selection.nonEmpty, deleteSelection(pieceTable), deleteBackward(metrics, pieceTable))
+            |> whenElse(_.selection.nonEmpty, deleteSelection(pieceTable), backspace(metrics, pieceTable))
             |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
          (newState, List(Effect.TextChanged))
+
+      case DeleteWordLeft =>
+         changing(pieceTable)(state
+            |> when(_.selection.isEmpty, moveCaret(true, moveWordLeft(pieceTable)))
+            |> deleteSelection(pieceTable)
+            |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case DeleteWordRight =>
+         changing(pieceTable)(state
+            |> when(_.selection.isEmpty, moveCaret(true, moveWordRight(pieceTable)))
+            |> deleteSelection(pieceTable)
+            |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case Indent =>
+         val newState =
+            if state.selection.nonEmpty && state.selection.start.line != state.selection.end.line then
+               state |> shiftLines(pieceTable, outward = true)
+            else
+               state
+                  |> when(_.selection.nonEmpty, deleteSelection(pieceTable))
+                  |> (current => insertText(pieceTable, metrics, Typing.tabStop(current.caret.position.col, current.indentUnit))(current))
+
+         changing(pieceTable)(newState |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case Outdent =>
+         changing(pieceTable)(state |> shiftLines(pieceTable, outward = false) |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case ToggleComment =>
+         changing(pieceTable)(state |> toggleComment(pieceTable))
+
+      case MoveWordLeft(shift) =>
+         Effectful.pure(state |> moveCaret(shift, moveWordLeft(pieceTable)) |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case MoveWordRight(shift) =>
+         Effectful.pure(state |> moveCaret(shift, moveWordRight(pieceTable)) |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case DocumentStart(shift) =>
+         Effectful.pure(state |> moveCaret(shift, _.mapCaret(_.moveTo(0, 0).mapDesiredColumn(_ => None))) |> ensureCaretVisible(metrics, pieceTable.lineCount))
+
+      case DocumentEnd(shift) =>
+         val last = pieceTable.lineCount - 1
+         Effectful.pure(state |> moveCaret(shift, _.mapCaret(_.moveTo(last, lineLength(pieceTable, last)).mapDesiredColumn(_ => None))) |> ensureCaretVisible(metrics, pieceTable.lineCount))
 
       case Delete =>
          val newState = state
@@ -95,7 +132,7 @@ object EditorLogic:
       case Enter =>
          val newState = state
             |> when(_.selection.nonEmpty, deleteSelection(pieceTable))
-            |> insertNewline(pieceTable, metrics)
+            |> newlineIndented(pieceTable, metrics)
             |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
          (newState, List(Effect.TextChanged))
@@ -130,7 +167,7 @@ object EditorLogic:
 
       case PressHome(shift) =>
          val newState = state
-            |> moveCaret(shift, moveCaretHome)
+            |> moveCaret(shift, moveCaretHome(pieceTable))
             |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
          Effectful.pure(newState)
@@ -189,18 +226,32 @@ object EditorLogic:
 
          (newState, List(Effect.TextChanged))
 
-      case MousePressed(x, y, shift) =>
+      case MousePressed(x, y, shift, clicks) =>
          if scrollbarVisible(metrics, pieceTable.lineCount) && isOverScrollbar(metrics, x) then
             val newState = state |> beginScrollbarDrag(metrics, pieceTable.lineCount, y)
 
             (newState, List(Effect.RequestFocus))    
+         else if clicks >= 2 && !shift then
+            val clicked = state |> pointToPiecePos(pieceTable, metrics, x, y)
+            val unit = if clicks == 2 then SelectUnit.Word else SelectUnit.Line
+            val (start, end) = unitAt(pieceTable, unit, Position(clicked.line, clicked.ch))
+
+            val newState = state.copy(
+               caret = state.caret.moveTo(end.line, end.col).mapDesiredColumn(_ => None),
+               selection = Selection(start, end),
+               draggingSelection = true,
+               selectUnit = unit,
+               selectOrigin = Some(start -> end),
+            ) |> ensureCaretVisible(metrics, pieceTable.lineCount)
+
+            (newState, List(Effect.RequestFocus))
          else
             val clicked = state |> pointToPiecePos(pieceTable, metrics, x, y)
 
             val newState = 
                state
                   |> moveCaret(shift, _.mapCaret(_.moveTo(clicked.line, clicked.ch).mapDesiredColumn(_ => None)))
-                  |> (_.copy(draggingSelection = true))
+                  |> (_.copy(draggingSelection = true, selectUnit = SelectUnit.Char, selectOrigin = None))
                   |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
             (
@@ -242,10 +293,20 @@ object EditorLogic:
 
          else if state.draggingSelection then
             val pos = state |> pointToPiecePos(pieceTable, metrics, x, y)
-            val newState = state
-               |> (_.mapCaret(_.moveTo(pos.line, pos.ch)))
-               |> selectToCaret
-               |> ensureCaretVisible(metrics, pieceTable.lineCount)
+
+            val newState = (state.selectUnit, state.selectOrigin) match
+               case (SelectUnit.Word | SelectUnit.Line, Some((originStart, originEnd))) =>
+                  val (start, end) = unitAt(pieceTable, state.selectUnit, Position(pos.line, pos.ch))
+                  val (anchor, active) = if start < originStart then (originEnd, start) else (originStart, end)
+
+                  state.copy(caret = state.caret.moveTo(active.line, active.col), selection = Selection(anchor, active))
+                     |> ensureCaretVisible(metrics, pieceTable.lineCount)
+
+               case _ =>
+                  state
+                     |> (_.mapCaret(_.moveTo(pos.line, pos.ch)))
+                     |> selectToCaret
+                     |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
             Effectful.pure(newState)
 
@@ -488,11 +549,193 @@ object EditorLogic:
       sb.toString()
 
 
-   def moveCaretHome(state: EditorState): EditorState = 
+   def moveCaretHome(pieceTable: MutablePieceTable)(state: EditorState): EditorState = 
+      val line = state.caret.position.line
+      val first = Typing.leading(pieceTable.lines(line)).length
+
       state.mapCaret(_.copy(
-         position = Position(state.caret.position.line, 0),
+         position = Position(line, if state.caret.position.col == first then 0 else first),
          desiredColumn = None,
       ))
+
+   def moveWordLeft(pieceTable: MutablePieceTable)(state: EditorState): EditorState =
+      val Position(line, col) = state.caret.position
+
+      val target =
+         if col == 0 && line > 0 then Position(line - 1, lineLength(pieceTable, line - 1))
+         else Position(line, Typing.wordLeft(pieceTable.lines(line), col))
+
+      state.mapCaret(_.moveTo(target.line, target.col).mapDesiredColumn(_ => None))
+
+   def moveWordRight(pieceTable: MutablePieceTable)(state: EditorState): EditorState =
+      val Position(line, col) = state.caret.position
+
+      val target =
+         if col == lineLength(pieceTable, line) && line < pieceTable.lineCount - 1 then Position(line + 1, 0)
+         else Position(line, Typing.wordRight(pieceTable.lines(line), col))
+
+      state.mapCaret(_.moveTo(target.line, target.col).mapDesiredColumn(_ => None))
+
+   def unitAt(pieceTable: MutablePieceTable, unit: SelectUnit, at: Position): (Position, Position) = unit match
+      case SelectUnit.Line =>
+         val end = if at.line < pieceTable.lineCount - 1 then Position(at.line + 1, 0) else Position(at.line, lineLength(pieceTable, at.line))
+         (Position(at.line, 0), end)
+
+      case _ =>
+         val (start, end) = Typing.wordRange(pieceTable.lines(at.line), at.col)
+         (Position(at.line, start), Position(at.line, end))
+
+   def changing(pieceTable: MutablePieceTable)(state: EditorState): Effectful[EditorState] =
+      (state, if pieceTable.hasPendingEdits then List(Effect.TextChanged) else Nil)
+
+   def typeChar(pieceTable: MutablePieceTable, c: Char)(state: EditorState): EditorState =
+      val Position(row, col) = state.caret.position
+      val line = pieceTable.lines(row)
+      val before = line.take(col)
+      val next = line.lift(col)
+      val prev = line.lift(col - 1)
+
+      def pair(closer: Char): EditorState =
+         val opened = state |> insertChar(pieceTable, c)
+         pieceTable.insert(closer.toString, PiecePos(row, col + 1))
+         opened
+
+      if state.selection.nonEmpty then
+         Typing.pairs.get(c) match
+            case Some(closer) => state |> wrapSelection(pieceTable, c, closer)
+            case None => state |> deleteSelection(pieceTable) |> insertChar(pieceTable, c)
+      else
+         c match
+            case _ if Typing.closers(c) && next.contains(c) =>
+               state |> moveCaretRight(pieceTable)
+
+            case '"' if next.contains('"') && Typing.insideString(before) =>
+               state |> moveCaretRight(pieceTable)
+
+            case '"' if !Typing.insideString(before) && !prev.exists(char => Character.isJavaIdentifierPart(char) || char == '\\' || char == '\'') && Typing.closesAfter(next) =>
+               pair('"')
+
+            case '"' =>
+               state |> insertChar(pieceTable, c)
+
+            case _ if Typing.pairs.contains(c) && Typing.closesAfter(next) =>
+               pair(Typing.pairs(c))
+
+            case '}' if before.forall(_.isWhitespace) =>
+               val indent = Typing.openingIndent(pieceTable.lines, row, col).getOrElse(before)
+               if before.nonEmpty then pieceTable.deleteRange(PiecePos(row, 0), PiecePos(row, col))
+               if indent.nonEmpty then pieceTable.insert(indent, PiecePos(row, 0))
+               state.mapCaret(_.moveTo(row, indent.length)) |> insertChar(pieceTable, c)
+
+            case _ =>
+               state |> insertChar(pieceTable, c)
+
+   def wrapSelection(pieceTable: MutablePieceTable, opener: Char, closer: Char)(state: EditorState): EditorState =
+      val start = state.selection.start
+      val end = state.selection.end
+      pieceTable.insert(closer.toString, toPiecePos(end))
+      pieceTable.insert(opener.toString, toPiecePos(start))
+
+      val shiftedStart = Position(start.line, start.col + 1)
+      val shiftedEnd = if end.line == start.line then Position(end.line, end.col + 1) else end
+      val backwards = state.selection.active < state.selection.anchor
+
+      state.copy(
+         selection = if backwards then Selection(shiftedEnd, shiftedStart) else Selection(shiftedStart, shiftedEnd),
+         caret = state.caret.copy(position = if backwards then shiftedStart else shiftedEnd),
+      )
+
+   def backspace(metrics: EditorStyleMetrics, pieceTable: MutablePieceTable)(state: EditorState): EditorState =
+      val Position(row, col) = state.caret.position
+      val line = pieceTable.lines(row)
+      val before = line.take(col)
+
+      (line.lift(col - 1), line.lift(col)) match
+         case (Some(opener), Some(closer)) if Typing.pairs.get(opener).contains(closer) =>
+            pieceTable.delete(PiecePos(row, col + 1))
+            state |> deleteBackward(metrics, pieceTable)
+
+         case (Some(' '), _) if state.indentUnit != "\t" && before.forall(_ == ' ') =>
+            val width = (col - 1) % state.indentUnit.length + 1
+            pieceTable.deleteRange(PiecePos(row, col - width), PiecePos(row, col))
+            state.mapCaret(_.moveTo(row, col - width))
+
+         case _ =>
+            state |> deleteBackward(metrics, pieceTable)
+
+   def newlineIndented(pieceTable: MutablePieceTable, metrics: EditorStyleMetrics)(state: EditorState): EditorState =
+      val Position(row, col) = state.caret.position
+      val line = pieceTable.lines(row)
+      val before = line.take(col)
+      val after = line.drop(col)
+      val indent = Typing.leading(before)
+
+      (Typing.opensBlock(before), after.trim.headOption.exists(Typing.closers)) match
+         case (true, true) =>
+            val inner = state |> insertText(pieceTable, metrics, "\n" + indent + state.indentUnit)
+            insertText(pieceTable, metrics, "\n" + indent)(inner).copy(caret = inner.caret)
+
+         case (true, false) =>
+            state |> insertText(pieceTable, metrics, "\n" + indent + state.indentUnit)
+
+         case (false, _) =>
+            state |> insertText(pieceTable, metrics, "\n" + indent)
+
+   def touchedLines(state: EditorState): Range =
+      val start = state.selection.start
+      val end = state.selection.end
+      if state.selection.isEmpty then start.line to start.line
+      else start.line to (if end.col == 0 && end.line > start.line then end.line - 1 else end.line)
+
+   def shiftLines(pieceTable: MutablePieceTable, outward: Boolean)(state: EditorState): EditorState =
+      val shifts = touchedLines(state).flatMap: row =>
+         val line = pieceTable.lines(row)
+
+         if outward then
+            Option.when(line.nonEmpty):
+               pieceTable.insert(state.indentUnit, PiecePos(row, 0))
+               row -> (0, state.indentUnit.length)
+         else
+            val width = Typing.outdent(line, state.indentUnit)
+            Option.when(width > 0):
+               pieceTable.deleteRange(PiecePos(row, 0), PiecePos(row, width))
+               row -> (0, -width)
+
+      state |> movePositions(shifts.toMap)
+
+   def toggleComment(pieceTable: MutablePieceTable)(state: EditorState): EditorState =
+      state.lineComment.fold(state): prefix =>
+         val rows = touchedLines(state).filter(row => pieceTable.lines(row).trim.nonEmpty)
+
+         if rows.isEmpty then state
+         else
+            val commented = rows.forall(row => pieceTable.lines(row).trim.startsWith(prefix))
+            val column = rows.map(row => Typing.leading(pieceTable.lines(row)).length).min
+
+            val shifts = rows.map: row =>
+               val line = pieceTable.lines(row)
+
+               if commented then
+                  val at = line.indexOf(prefix)
+                  val width = prefix.length + (if line.lift(at + prefix.length).contains(' ') then 1 else 0)
+                  pieceTable.deleteRange(PiecePos(row, at), PiecePos(row, at + width))
+                  row -> (at, -width)
+               else
+                  pieceTable.insert(prefix + " ", PiecePos(row, column))
+                  row -> (column, prefix.length + 1)
+
+            state |> movePositions(shifts.toMap)
+
+   private def movePositions(shifts: Map[Int, (Int, Int)])(state: EditorState): EditorState =
+      def moved(position: Position): Position =
+         shifts.get(position.line).fold(position): (from, delta) =>
+            if position.col < from then position
+            else Position(position.line, Math.max(from, position.col + delta))
+
+      state.copy(
+         caret = state.caret.copy(position = moved(state.caret.position)),
+         selection = Selection(moved(state.selection.anchor), moved(state.selection.active)),
+      )
 
    def moveCaretEnd(pieceTable: MutablePieceTable)(state: EditorState): EditorState = 
       state.mapCaret(_.copy(

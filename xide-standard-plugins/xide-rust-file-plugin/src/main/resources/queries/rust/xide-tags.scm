@@ -1,5 +1,5 @@
 (impl_item
-    type: (type_identifier) @container
+    type: [(type_identifier) (primitive_type) (array_type)] @container
     body: (declaration_list
         (function_item name: (identifier) @name return_type: (_)? @type) @definition.method))
 
@@ -9,7 +9,7 @@
         (function_item name: (identifier) @name return_type: (_)? @type) @definition.method))
 
 (impl_item
-    type: (type_identifier) @container
+    type: [(type_identifier) (primitive_type) (array_type)] @container
     body: (declaration_list
         (const_item name: (identifier) @name type: (_) @type) @definition.constant))
 
@@ -19,14 +19,14 @@
         (const_item name: (identifier) @name type: (_) @type) @definition.constant))
 
 (impl_item
-    type: (type_identifier) @container
+    type: [(type_identifier) (primitive_type) (array_type)] @container
     body: (declaration_list
-        (type_item name: (type_identifier) @name) @definition.type))
+        (type_item name: (type_identifier) @name type: (_) @type) @definition.type))
 
 (impl_item
     type: (generic_type type: (type_identifier) @container)
     body: (declaration_list
-        (type_item name: (type_identifier) @name) @definition.type))
+        (type_item name: (type_identifier) @name type: (_) @type) @definition.type))
 
 (trait_item
     name: (type_identifier) @container
@@ -63,7 +63,7 @@
 
 (union_item name: (type_identifier) @name) @definition.class
 
-(type_item name: (type_identifier) @name) @definition.class
+(type_item name: (type_identifier) @name type: (_) @type) @definition.class
 
 (trait_item name: (type_identifier) @name) @definition.interface
 
@@ -72,3 +72,16 @@
 (mod_item name: (identifier) @name body: (_)) @definition.module
 
 (macro_definition name: (identifier) @name) @definition.macro
+
+((attribute_item (attribute (identifier) @_attribute arguments: (token_tree . (identifier) @name)))
+    . (function_item name: (identifier) @range) @definition.macro
+    (#eq? @_attribute "proc_macro_derive"))
+
+((attribute_item (attribute (identifier) @_attribute arguments: (token_tree (identifier) @_helpers . (token_tree (identifier) @name))))
+    . (function_item name: (identifier) @range) @definition.macro
+    (#eq? @_attribute "proc_macro_derive")
+    (#eq? @_helpers "attributes"))
+
+((attribute_item (attribute (identifier) @_attribute))
+    . (function_item name: (identifier) @name) @definition.macro
+    (#any-of? @_attribute "proc_macro" "proc_macro_attribute"))

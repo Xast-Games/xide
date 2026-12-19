@@ -26,6 +26,7 @@ final class SymbolTree private (
 
    private val modules = TrieMap.empty[Path, Option[Module]]
    private val hiddenFiles = TrieMap.empty[Path, Boolean]
+   private val offTargetFiles = TrieMap.empty[Path, Boolean]
 
    def parse[A](parser: Parser, text: String)(use: Tree => A): Option[A] =
       parser.parse(symbols.normalize(text), InputEncoding.UTF_16LE).toScala.map(tree => Using.resource(tree)(use))
@@ -41,7 +42,7 @@ final class SymbolTree private (
             yield Definition(
                name      = SymbolTree.textOf(name, text),
                file      = file,
-               range     = SymbolTree.rangeOf(name),
+               range     = SymbolTree.rangeOf(captures.getOrElse("range", name)),
                kind      = kind,
                container = captures.get("container").map(SymbolTree.textOf(_, text)),
                library   = library,
@@ -50,7 +51,7 @@ final class SymbolTree private (
          .toVector
 
       found
-         .groupBy(definition => definition.range)
+         .groupBy(definition => (definition.range, definition.name))
          .values
          .map(same => same.find(_.container.isDefined).getOrElse(same.head))
          .toVector
@@ -63,6 +64,9 @@ final class SymbolTree private (
       !definition.library || definition.container.isDefined || definition.kind == "macro" ||
       moduleOf(definition.file).map(_.path.headOption) == moduleOf(from).map(_.path.headOption) ||
       !hiddenFiles.getOrElseUpdate(definition.file, try symbols.hidden(definition.file) catch case NonFatal(_) => false)
+
+   def native(definition: Definition): Boolean =
+      !definition.library || !offTargetFiles.getOrElseUpdate(definition.file, try symbols.offTarget(definition.file) catch case NonFatal(_) => false)
 
    def fileDefinition(file: Path, library: Boolean): Option[Definition] =
       moduleOf(file).map: module =>

@@ -46,14 +46,15 @@ final class Completer(tree: SymbolTree, index: Option[SymbolIndex], file: Path):
                Target.Names(Nil)
 
          val candidates = target match
-            case Target.Members(Some(owner)) =>
-               val (libraries, project) = index.toVector.flatMap(_.members(owner, file)).partition(_.library)
-               val mine = own.filter(_.container.contains(owner)) ++ project
-               val members = if mine.nonEmpty then mine else libraries
+            case Target.Members(owners) if owners.nonEmpty =>
+               owners.toVector.zipWithIndex.flatMap: (owner, depth) =>
+                  val (libraries, project) = index.toVector.flatMap(_.members(owner, file)).partition(_.library)
+                  val mine = own.filter(_.container.contains(owner)) ++ project
+                  val members = if mine.nonEmpty then mine else libraries
 
-               members.map(definition => candidate(definition, if definition.file == file then 1 else if definition.library then 3 else 2, where = false))
+                  members.map(definition => candidate(definition, depth + (if definition.file == file then 1 else if definition.library then 3 else 2), where = false))
 
-            case Target.Members(None) =>
+            case Target.Members(_) =>
                if prefix.isEmpty then Vector.empty
                else named(own, prefix).filter(_.container.isDefined).map(definition => candidate(definition, tierOf(definition, Nil), where = true))
 

@@ -24,6 +24,7 @@ class EditorComponent(
    val goTo: TextPosition => Unit = _ => (),
    val link: TextPosition => Option[CompletableFuture[Option[TextRange]]] = _ => None,
    val complete: TextPosition => Option[CompletableFuture[Completions]] = _ => None,
+   val lineComment: Option[String] = None,
 ) extends Component:
 
    override lazy val peer: JComponent = new JComponent with SuperMixin:
@@ -36,7 +37,7 @@ class EditorComponent(
       EditorStyleMetrics.initial(this)
 
    private var model: EditorModel = EditorModel(
-      state = EditorState.initial |> refreshMetrics,
+      state = EditorState.initial.copy(indentUnit = Typing.indentUnit(pieceTable.lines), lineComment = lineComment) |> refreshMetrics,
       history = EditorHistory(),
    )
 

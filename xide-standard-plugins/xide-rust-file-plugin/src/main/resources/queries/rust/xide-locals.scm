@@ -15,7 +15,5 @@
 (_ type_parameters: (type_parameters (type_parameter name: (type_identifier) @local))) @scope
 (_ type_parameters: (type_parameters (const_parameter name: (identifier) @local))) @scope
 
-(attribute (identifier) @silent)
-(attribute (scoped_identifier) @silent)
 (attribute (identifier) @_attribute arguments: (token_tree) @silent (#not-eq? @_attribute "derive"))
 ((identifier) @silent (#eq? @silent "_"))

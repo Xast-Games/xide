@@ -9,6 +9,7 @@ trait LanguageSupport:
    def name: String
    def claims(file: Path): Boolean
    def grammar: Grammar
+   def lineComment: Option[String] = None
    def checker: Option[Checker] = None
    def symbols: Option[Symbols] = None
 
@@ -37,19 +38,22 @@ trait Symbols:
    def hidden(file: Path): Boolean = false
    def scope(text: String, name: String, at: TextPosition, module: List[String]): List[String] = Nil
    def receiver(text: String, at: TextPosition, declarations: Declarations): Option[String] = None
+   def origin(text: String, name: String, module: List[String]): List[String] = Nil
+   def offTarget(file: Path): Boolean = false
+   def expected(text: String, at: TextPosition): Option[String] = None
    def normalize(text: String): String = text
    def keywords: List[String] = Nil
-   def completion(text: String, at: TextPosition, module: List[String], declarations: Declarations): Target = Target.Names(Nil)
+   def completion(text: String, at: TextPosition, module: List[String], declarations: Declarations): Target
 
 final case class Module(name: String, path: List[String])
 
 enum Target:
    case Names(imported: List[String])
-   case Members(owner: Option[String])
+   case Members(owners: List[String])
    case Inside(module: List[String])
    case Declared
 
 trait Declarations:
    def find(name: String, container: Option[String]): List[Declaration]
 
-final case class Declaration(name: String, kind: String, container: Option[String], signature: Option[String])
+final case class Declaration(name: String, kind: String, container: Option[String], signature: Option[String], library: Boolean = false)

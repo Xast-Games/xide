@@ -105,6 +105,7 @@ object Navigator:
                   hints      = tree.symbols.hints(text, identifier.name, identifier.range.start),
                   scope      = tree.symbols.scope(text, identifier.name, identifier.range.start, tree.moduleOf(file).fold(Nil)(_.path)),
                   bare       = bare(text, identifier.start / 2),
+                  expected   = tree.symbols.expected(text, identifier.range.start),
                )
          .flatten
 
@@ -154,7 +155,9 @@ final case class Here(
    hints: List[String],
    scope: List[String],
    bare: Boolean = false,
+   expected: Option[String] = None,
    receiver: Option[String] = None,
+   origin: List[String] = Nil,
 ):
 
    def typed(index: SymbolIndex): Here =
@@ -164,7 +167,8 @@ final case class Here(
             Log.warn(s"Cannot infer the type before `${identifier.name}` in `$file`: $e")
             None
 
-      copy(receiver = found)
+      val module = tree.moduleOf(file).fold(Nil)(_.path)
+      copy(receiver = found, origin = found.fold(Nil)(name => tree.symbols.origin(text, name, module)))
 
    def found(elsewhere: Vector[Definition]): Found =
       Found(Some(identifier.name), Ranking.best(this, sameFile ++ elsewhere), Some(identifier.range))
@@ -172,7 +176,7 @@ final case class Here(
 object Ranking:
 
    def best(here: Here, candidates: Vector[Definition]): Vector[Definition] =
-      val scored = candidates.distinct.map(definition => definition -> score(here, definition))
+      val scored = candidates.distinct.filter(definition => here.expected.forall(_ == definition.kind)).map(definition => definition -> score(here, definition))
 
       scored.map(_._2).maxOption.fold(Vector.empty): top =>
          scored
@@ -188,14 +192,19 @@ object Ranking:
       val project = if definition.library then 0 else 1
       val reachable = if here.tree.reachable(definition, here.file) then 1 else 0
       val standalone = if here.bare && here.receiver.isEmpty && (definition.container.isEmpty || definition.kind == "variant") then 1 else 0
+      val native = if here.tree.native(definition) then 1 else 0
+      val misplaced = if here.expected.isEmpty && definition.kind == "macro" then 1 else 0
 
-      64 * received(here, definition) + 16 * scoped(here, definition) + container + sameFile + 2 * paths(here, definition) + project + reachable + standalone
+      64 * received(here, definition) + 16 * scoped(here, definition) + 8 * origin(here, definition) + container + sameFile + 2 * paths(here, definition) + project + reachable + standalone + native - misplaced
 
    private def matches(here: Here, definition: Definition): Int =
       received(here, definition) + scoped(here, definition) + (if definition.container.exists(here.hints.contains) then 1 else 0) + paths(here, definition)
 
    private def received(here: Here, definition: Definition): Int =
       if here.receiver.isDefined && definition.container == here.receiver then 1 else 0
+
+   private def origin(here: Here, definition: Definition): Int =
+      if here.origin.nonEmpty && here.tree.moduleOf(definition.file).flatMap(_.path.headOption) == here.origin.headOption then 1 else 0
 
    private def scoped(here: Here, definition: Definition): Int =
       if here.scope.isEmpty then 0

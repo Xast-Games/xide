@@ -20,6 +20,7 @@ object EditorSwingAdapter:
          e.point.x, 
          e.point.y, 
          hasModifier(e.modifiers, Key.Modifier.Shift),
+         e.clicks,
       )
 
       case e: MouseMoved => A.MouseMoved(e.point.x, e.point.y)
@@ -35,6 +36,15 @@ object EditorSwingAdapter:
       val shift = hasModifier(mods, Key.Modifier.Shift)
 
       key match
+         case Key.BackSpace if ctrl => Some(A.DeleteWordLeft)
+         case Key.Delete if ctrl    => Some(A.DeleteWordRight)
+         case Key.Left if ctrl      => Some(A.MoveWordLeft(shift))
+         case Key.Right if ctrl     => Some(A.MoveWordRight(shift))
+         case Key.Home if ctrl      => Some(A.DocumentStart(shift))
+         case Key.End if ctrl       => Some(A.DocumentEnd(shift))
+         case Key.Slash if ctrl     => Some(A.ToggleComment)
+         case Key.Tab if !ctrl      => Some(if shift then A.Outdent else A.Indent)
+
          case Key.BackSpace => Some(A.Backspace)
          case Key.Delete    => Some(A.Delete)
          case Key.Enter     => Some(A.Enter)

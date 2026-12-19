@@ -112,6 +112,28 @@ class RustCompletionTest extends munit.FunSuite:
       assertEquals(normal.length, text.length)
       assertEquals(normal.split("\\s+").filter(_.nonEmpty).toList, List("impl<T,", "A:", "Allocator>", "Vec<T,", "A>", "{}", "impl<T>", "Index<I>", "for", "Vec<T>", "{}"))
 
+   project.test("after a dot come the members of the type first, then those it dereferences to"): fixture =>
+      val text =
+         """struct Queue;
+           |impl Queue { fn submit(&self) {} }
+           |struct Holder;
+           |impl std::ops::Deref for Holder { type Target = Queue; fn deref(&self) -> &Queue { todo!() } }
+           |impl Holder { fn own(&self) {} }
+           |fn main(h: Holder) { h.| }
+           |""".stripMargin
+
+      val found = names(complete(fixture, text))
+      assert(found.indexOf("own") >= 0 && found.indexOf("own") < found.indexOf("submit"), found)
+
+   test("macros 2.0 are read as macro_rules, keeping every offset"):
+      val text = "mod a {\n    #[rustc_builtin_macro]\n    pub macro derive($item:item) {}\n}\n#[allow_internal_unstable(core_intrinsics)]\npub macro Clone($item:item) {}\nmacro m() {}\n"
+      val normal = RustSymbols.normalize(text)
+      assertEquals(normal.length, text.length)
+      assertEquals(normal.linesIterator.size, text.linesIterator.size)
+      assertEquals(normal.indexOf("derive"), text.indexOf("derive"))
+      assertEquals(normal.indexOf("Clone"), text.indexOf("Clone"))
+      assertEquals(normal.split("\\s+").filter(_.nonEmpty).toList, List("mod", "a", "{", "#[rustc_builtin_macro]", "macro_rules!", "derive", "{}", "}", "macro_rules!", "Clone", "{}", "macro", "m()", "{}"))
+
    project.test("a type of the project hides library members of types with the same name, and library free functions need an import"): fixture =>
       val (root, navigator) = fixture
       navigator.find(root.resolve("src/main.rs"), "fn main() { println!(); }", TextPosition(0, 13)).get.get(60, TimeUnit.SECONDS)
