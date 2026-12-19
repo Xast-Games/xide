@@ -296,6 +296,17 @@ class AppLogicTest extends munit.FunSuite:
          Effectful.pure(blank),
       )
 
+   test("a file opened at a position is revealed in its tab, new or open"):
+      val at = TextPosition(6, 20)
+
+      val (pending, effects) = run(blank, AppEvent.OpenFile(a, Some(at)))
+      val id = pending.pending.keys.head
+      assertEquals(effects, List(AppEffect.OpenSession(id, a), AppEffect.Reveal(id, at)))
+
+      val model = opened(a, b)
+      val (_, again) = run(model, AppEvent.OpenFile(a, Some(at)))
+      assert(again.contains(AppEffect.Reveal(tab(model, a).id, at)), again)
+
    test("a new file is checked once it is on disk"):
       val (pending, _) = run(blank, AppEvent.FileChosen(a, exists = false))
       val (_, effects) = run(pending, AppEvent.SessionOpened(pending.pending.keys.head, onDisk = false))

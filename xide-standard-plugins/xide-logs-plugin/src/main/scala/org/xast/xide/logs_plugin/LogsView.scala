@@ -1,6 +1,6 @@
 package org.xast.xide.logs_plugin
 
-import org.xast.xide.core.log.{Log, LogEntry, LogLevel}
+import org.xast.xide.core.log.{Log, LogLevel}
 import org.xast.xide.ui.utils.XideStyle
 import org.xast.xide.logs_plugin.LogTableModel.Column
 
@@ -85,10 +85,10 @@ class LogsView extends BorderPanel:
         table.selection.intervalMode = Table.IntervalMode.Single
         table.peer.setFillsViewportHeight(true)
 
-        sorter.setComparator(Column.Level.ordinal, Ordering.by[LogEntry, Int](_.level.ordinal))
+        sorter.setComparator(Column.Level.ordinal, Ordering.by[LogLevel, Int](_.ordinal))
         table.peer.setRowSorter(sorter)
 
-        table.peer.setDefaultRenderer(classOf[LogEntry], LogLevelRenderer().peer)
+        table.peer.setDefaultRenderer(classOf[LogLevel], LogLevelRenderer().peer)
 
         fixColumnWidth(Column.Time, timeColumnWidth)
         fixColumnWidth(Column.Level, levelColumnWidth)

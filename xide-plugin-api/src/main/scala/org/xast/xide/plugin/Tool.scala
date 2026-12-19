@@ -26,4 +26,9 @@ enum ToolPlacement:
 final case class BottomTab(
    title: String,
    create: XideHost => Component,
+   label: Option[TabLabel] = None,
 )
+
+trait TabLabel:
+   def text(host: XideHost): String
+   def onChange(host: XideHost, listener: () => Unit): Subscription

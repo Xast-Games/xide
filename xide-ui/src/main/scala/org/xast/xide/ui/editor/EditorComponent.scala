@@ -1,9 +1,9 @@
 package org.xast.xide.ui.editor
 
-import java.awt.{Cursor, Font, Graphics2D, Rectangle, Toolkit}
+import java.awt.{Cursor, Font, Graphics2D, Point, Rectangle, Toolkit}
 import java.awt.datatransfer.{StringSelection, DataFlavor}
 import java.awt.event.MouseEvent
-import javax.swing.{JComponent, Timer, ToolTipManager}
+import javax.swing.{JComponent, Popup, PopupFactory, SwingUtilities, Timer, ToolTipManager}
 
 import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition, TextRange}
 import org.xast.xide.core.log.Log
@@ -11,14 +11,15 @@ import org.xast.xide.core.utils.|>
 import org.xast.xide.ui.editor.*
 import org.xast.xide.ui.syntax.{Change, Lines, SyntaxDocument}
 
-import scala.swing.Component
-import scala.swing.event.UIElementResized
+import scala.swing.{Action, Component, MenuItem, PopupMenu}
+import scala.swing.event.{Key, KeyPressed, MousePressed, UIElementResized}
    
 class EditorComponent(
    val content: String,
    val editorStatus: EditorStatus,
    val onTextChange: () => Unit,
    val syntax: Option[SyntaxDocument] = None,
+   val goTo: TextPosition => Unit = _ => (),
 ) extends Component:
 
    override lazy val peer: JComponent = new JComponent with SuperMixin:
@@ -37,6 +38,15 @@ class EditorComponent(
 
    private var diagnostics: Map[String, Vector[Diagnostic]] = Map.empty
    private var text: String = getContent
+   private var revealing: Option[TextPosition] = None
+   private var waiting: Option[() => Unit] = None
+   private var hinted: Option[Popup] = None
+
+   private val waitCursor: Timer = new Timer(EditorComponent.waitDelayMs, _ =>
+      if waiting.isDefined then cursor = Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)
+   )
+
+   private val hideHint: Timer = new Timer(EditorComponent.hintMs, _ => clearHint())
 
    private val caretBlinkTimer: Timer = 
       new Timer(EditorStyleMetrics.caretBlinkIntervalMs, _ => dispatch(EditorAction.BlinkCaret))
@@ -62,7 +72,19 @@ class EditorComponent(
          model = model.copy(state = model.state.mapScroll(_.mapY(EditorLogic.clampScrollY(metrics, pieceTable.lineCount))))
          metrics = metrics.copy(size = this.size)
          repaintFull()
+         revealing.filter(_ => size.height > 0).foreach(reveal)
+
+      case e: KeyPressed if e.key == Key.Escape && waiting.isDefined =>
+         e.consume()
+         cancelWaiting()
+
+      case e: MousePressed if e.clicks == 1 && (e.modifiers & Key.Modifier.Control) != 0 =>
+         val at = EditorLogic.pointToPiecePos(pieceTable, metrics, e.point.x, e.point.y)(model.state)
+         goTo(TextPosition(at.line, at.ch))
    }
+
+   waitCursor.setRepeats(false)
+   hideHint.setRepeats(false)
 
    caretBlinkTimer.setInitialDelay(EditorStyleMetrics.caretBlinkIntervalMs)
    caretBlinkTimer.start()
@@ -72,11 +94,53 @@ class EditorComponent(
 
    def dispose(): Unit =
       caretBlinkTimer.stop()
+      waitCursor.stop()
+      clearHint()
       syntax.foreach(_.close())
 
    def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit =
       diagnostics = diagnostics.updated(source, found)
       repaintFull()
+
+   def reveal(at: TextPosition): Unit =
+      revealing = Option.when(metrics.size.height <= 0)(at)
+
+      if revealing.isEmpty then
+         dispatch(EditorAction.GoTo(at.line, at.column))
+
+   def caret: TextPosition =
+      TextPosition(model.state.caret.position.line, model.state.caret.position.col)
+
+   def busy(cancel: () => Unit): Unit =
+      cancelWaiting()
+      waiting = Some(cancel)
+      waitCursor.restart()
+
+   def done(): Unit =
+      waiting = None
+      waitCursor.stop()
+      cursor = Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR)
+
+   def hint(text: String): Unit =
+      clearHint()
+
+      val tip = peer.createToolTip()
+      tip.setTipText(text)
+
+      val at = caretPoint
+      SwingUtilities.convertPointToScreen(at, peer)
+
+      val popup = PopupFactory.getSharedInstance.getPopup(peer, tip, at.x, at.y)
+      popup.show()
+      hinted = Some(popup)
+      hideHint.restart()
+
+   def choose(items: Vector[(String, () => Unit)]): Unit =
+      val menu = new PopupMenu:
+         items.foreach((label, run) => contents += new MenuItem(Action(label)(run())))
+
+      val at = caretPoint
+      menu.show(this, at.x, at.y)
 
    def getContent: String =
       pieceTable.lines.mkString("\n")
@@ -117,6 +181,8 @@ class EditorComponent(
                Log.error("Paste failed: " + e)
 
       case Effect.TextChanged =>
+         cancelWaiting()
+         clearHint()
          val next = getContent
          shiftDiagnostics(next)
          syntax.foreach(_.update(next))
@@ -170,6 +236,25 @@ class EditorComponent(
 
       EditorRenderer.paint(g, pieceTable, model.state, metrics, syntax, diagnostics.values.flatten)
 
+   private def cancelWaiting(): Unit =
+      waiting.foreach: cancel =>
+         done()
+         cancel()
+
+   private def clearHint(): Unit =
+      hideHint.stop()
+      hinted.foreach(_.hide())
+      hinted = None
+
+   private def caretPoint: Point =
+      val position = model.state.caret.position
+      val lineHeight = metrics.fontMetrics.getHeight()
+
+      Point(
+         model.state.gutterWidth + position.col * metrics.fontMetrics.charWidth('W'),
+         (position.line + 1) * lineHeight - model.state.scroll.y,
+      )
+
    private def shiftDiagnostics(next: String): Unit =
       val external = diagnostics.filter((source, found) => source != EditorComponent.syntaxSource && found.nonEmpty)
 
@@ -205,3 +290,6 @@ class EditorComponent(
 object EditorComponent:
 
    val syntaxSource: String = "syntax"
+
+   private val waitDelayMs = 150
+   private val hintMs = 2500

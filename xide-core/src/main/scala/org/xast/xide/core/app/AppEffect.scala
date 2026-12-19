@@ -2,12 +2,14 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
+import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.editor.Intent
 import org.xast.xide.core.workspace.RecentWorkspaces
 
 enum AppEffect:
    case OpenSession(id: TabId, file: Path)
    case HandleIntent(id: TabId, intent: Intent)
+   case Reveal(id: TabId, at: TextPosition)
    case DisposeSession(id: TabId)
    case AskUnsaved(tab: TabId, file: Path)
    case SaveRecent(recent: RecentWorkspaces)

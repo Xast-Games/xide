@@ -19,6 +19,9 @@ object Dist {
     "--add-exports=java.desktop/sun.java2d=ALL-UNNAMED",
     "-Xms128m",
     "-Xmx1024m",
+    "-XX:MinHeapFreeRatio=10",
+    "-XX:MaxHeapFreeRatio=30",
+    "-XX:G1PeriodicGCInterval=30000",
   )
 
   private val jdkVersion = 25

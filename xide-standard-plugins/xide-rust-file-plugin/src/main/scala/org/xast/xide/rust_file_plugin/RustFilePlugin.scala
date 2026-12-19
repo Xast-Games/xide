@@ -5,7 +5,7 @@ import java.nio.file.Path
 
 import scala.util.Using
 
-import org.xast.xide.plugin.{Checker, Contribution, Grammar, LanguageId, LanguageSupport, PluginId, XidePlugin}
+import org.xast.xide.plugin.{Checker, Contribution, Grammar, LanguageId, LanguageSupport, PluginId, Symbols, XidePlugin}
 
 class RustFilePlugin extends XidePlugin:
 
@@ -32,7 +32,9 @@ object RustLanguage extends LanguageSupport:
 
    override def checker: Option[Checker] = Some(CargoCheck)
 
-   private def resource(path: String): String =
+   override def symbols: Option[Symbols] = Some(RustSymbols)
+
+   def resource(path: String): String =
       val stream = Option(getClass.getClassLoader.getResourceAsStream(path))
          .getOrElse(throw IllegalStateException(s"no $path on the classpath"))
 

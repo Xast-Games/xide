@@ -1,6 +1,6 @@
 package org.xast.xide.logs_plugin
 
-import org.xast.xide.core.log.LogEntry
+import org.xast.xide.core.log.{LogEntry, LogLevel}
 
 import java.time.format.DateTimeFormatter
 import javax.swing.table.AbstractTableModel
@@ -31,13 +31,12 @@ class LogTableModel extends AbstractTableModel:
    override def getColumnName(column: Int): String = Column.fromOrdinal(column).title
 
    override def getColumnClass(column: Int): Class[?] = Column.fromOrdinal(column) match
-      case Column.Level => classOf[LogEntry]
+      case Column.Level => classOf[LogLevel]
       case _            => classOf[String]
 
-   // The level column holds the whole entry, so LogLevelRenderer can read its level
    override def getValueAt(row: Int, column: Int): AnyRef =
       val entry = entries(row)
       Column.fromOrdinal(column) match
          case Column.Time    => entry.timestamp.format(timeFormat)
-         case Column.Level   => entry
+         case Column.Level   => entry.level
          case Column.Message => entry.message

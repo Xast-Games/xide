@@ -17,6 +17,7 @@ final case class XideStyle(
    codeFont: Font,
    favicon: Image,
    windowSize: Dimension,
+   theme: XideTheme,
 ):
 
    def backgroundColor: Color = UIManager.getColor("Panel.background")
@@ -48,11 +49,12 @@ object XideStyle:
    def setCurrent(style: XideStyle): Unit =
       current = Some(style)
 
-   def defaultStyle: XideStyle = XideStyle(
+   def defaultStyle(theme: XideTheme): XideStyle = XideStyle(
       uiFont     = loadFont(uiFontPath, 16f, ligatures = false),
       codeFont   = loadFont(codeFontPath, 14f, ligatures = true),
       favicon    = loadImage(faviconPath),
       windowSize = Dimension(1600, 900),
+      theme      = theme,
    )
 
    def lighten(color: Color, fraction: Float): Color =

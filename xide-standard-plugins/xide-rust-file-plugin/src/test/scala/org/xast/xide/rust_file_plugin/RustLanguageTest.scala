@@ -8,11 +8,11 @@ import org.xast.xide.ui.syntax.{SyntaxDocument, SyntaxLanguage, SyntaxTheme}
 
 class RustLanguageTest extends munit.FunSuite:
 
-   private val theme = SyntaxTheme.dark
+   private val theme = SyntaxTheme.frutiger
 
-   private def parsed(text: String)(check: SyntaxDocument => Unit): Unit =
+   private def parsed(text: String, palette: SyntaxTheme = theme)(check: SyntaxDocument => Unit): Unit =
       val language = SyntaxLanguage.of(RustLanguage).getOrElse(fail("the grammar did not load"))
-      val document = SyntaxDocument(language, theme)
+      val document = SyntaxDocument(language, palette)
 
       try
          update(document, text)
@@ -47,6 +47,20 @@ class RustLanguageTest extends munit.FunSuite:
          assert(colors(document, 0).contains((6, 12, theme.colors("constant"))), colors(document, 0))
          assert(colors(document, 0).contains((25, 29, theme.colors("constant"))), colors(document, 0))
          assert(colors(document, 1).contains((8, 12, theme.colors("constructor"))), colors(document, 1))
+
+   test("numbers and booleans have their own colors and fall back to constants where a theme has none"):
+      val sosumi = SyntaxTheme.sosumi
+
+      parsed("let x = (42, 1.5, true);", sosumi): document =>
+         val line = colors(document, 0)
+         assert(line.contains((9, 11, sosumi.colors("constant.numeric"))), line)
+         assert(line.contains((13, 16, sosumi.colors("constant.numeric"))), line)
+         assert(line.contains((18, 22, sosumi.colors("keyword"))), line)
+
+      parsed("let x = (42, true);"): document =>
+         val line = colors(document, 0)
+         assert(line.contains((9, 11, theme.colors("constant"))), line)
+         assert(line.contains((13, 17, theme.colors("constant"))), line)
 
    test("valid code has no syntax errors"):
       parsed("fn main() {\n    let x = 1;\n}\n"): document =>

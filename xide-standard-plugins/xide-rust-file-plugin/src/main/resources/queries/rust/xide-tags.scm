@@ -1,0 +1,64 @@
+(impl_item
+    type: (type_identifier) @container
+    body: (declaration_list
+        (function_item name: (identifier) @name) @definition.method))
+
+(impl_item
+    type: (generic_type type: (type_identifier) @container)
+    body: (declaration_list
+        (function_item name: (identifier) @name) @definition.method))
+
+(impl_item
+    type: (type_identifier) @container
+    body: (declaration_list
+        (const_item name: (identifier) @name) @definition.constant))
+
+(impl_item
+    type: (generic_type type: (type_identifier) @container)
+    body: (declaration_list
+        (const_item name: (identifier) @name) @definition.constant))
+
+(trait_item
+    name: (type_identifier) @container
+    body: (declaration_list
+        (function_item name: (identifier) @name) @definition.method))
+
+(trait_item
+    name: (type_identifier) @container
+    body: (declaration_list
+        (function_signature_item name: (identifier) @name) @definition.method))
+
+(trait_item
+    name: (type_identifier) @container
+    body: (declaration_list
+        (associated_type name: (type_identifier) @name) @definition.type))
+
+(enum_item
+    name: (type_identifier) @container
+    body: (enum_variant_list
+        (enum_variant name: (identifier) @name) @definition.variant))
+
+(struct_item
+    name: (type_identifier) @container
+    body: (field_declaration_list
+        (field_declaration name: (field_identifier) @name) @definition.field))
+
+(const_item name: (identifier) @name) @definition.constant
+
+(static_item name: (identifier) @name) @definition.constant
+
+(struct_item name: (type_identifier) @name) @definition.class
+
+(enum_item name: (type_identifier) @name) @definition.class
+
+(union_item name: (type_identifier) @name) @definition.class
+
+(type_item name: (type_identifier) @name) @definition.class
+
+(trait_item name: (type_identifier) @name) @definition.interface
+
+(function_item name: (identifier) @name) @definition.function
+
+(mod_item name: (identifier) @name body: (_)) @definition.module
+
+(macro_definition name: (identifier) @name) @definition.macro

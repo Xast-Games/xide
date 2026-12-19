@@ -9,3 +9,4 @@ enum Intent:
    case Paste
    case Delete
    case SelectAll
+   case GoToDefinition

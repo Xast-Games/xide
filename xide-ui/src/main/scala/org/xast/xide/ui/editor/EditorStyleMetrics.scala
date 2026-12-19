@@ -31,15 +31,10 @@ object EditorStyleMetrics:
 
    def initial(component: Component): EditorStyleMetrics =
       val xideStyle = XideStyle.getCurrent()
-      val fontColor = 
-         if xideStyle.isDarkTheme then
-            Color.WHITE
-         else 
-            Color.BLACK
-
+      val fontColor = xideStyle.theme.editorForeground
       val font = xideStyle.codeFont.deriveFont(fontSize)
       val fontMetrics = component.peer.getFontMetrics(font)
-      val bgColor = xideStyle.shiftAccent(0.3f)
+      val bgColor = xideStyle.theme.editorBackground.getOrElse(xideStyle.shiftAccent(0.3f))
 
       component.peer.setFont(font)
       component.background = bgColor

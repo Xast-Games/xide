@@ -14,6 +14,7 @@ import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
 import org.xast.xide.plugin.{Contribution, EditorSession, MenuEntry, SideBarTool, ToolKind, XideHost, XidePlugin}
 import org.xast.xide.ui.check.Checks
+import org.xast.xide.ui.navigation.Navigator
 import org.xast.xide.ui.editor.{BinaryFileProvider, TextEditorProvider}
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
 
@@ -40,10 +41,11 @@ final class XideApp(
    )
 
    private val languages = contributions.collect { case Contribution.Language(support) => support }
+   private val navigator = Navigator(languages)
 
    private val sessions = EditorSessions(
       contributions.collect { case Contribution.FileType(provider) => provider },
-      List(TextEditorProvider(languages), BinaryFileProvider),
+      List(TextEditorProvider(languages, Some(navigator)), BinaryFileProvider),
    )
 
    private val host: AppHost = AppHost(() => window, config, () => runtime.model, sessions, dispatch)
@@ -67,7 +69,7 @@ final class XideApp(
       onClose    = () => dispatch(AppEvent.QuitRequested),
    )
 
-   private val effects = AppEffects(sessions, recentStore, Checks(languages, config), () => Some(window), () => System.exit(0))
+   private val effects = AppEffects(sessions, recentStore, Checks(languages, config, navigator.isLibrary), () => Some(window), () => System.exit(0))
 
    private val runtime: Runtime[AppModel, AppEvent, AppEffect] = Runtime(
       initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id)),

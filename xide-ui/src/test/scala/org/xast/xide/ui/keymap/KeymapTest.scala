@@ -31,7 +31,7 @@ class KeymapTest extends munit.FunSuite:
       override def onActiveEditorChanged(listener: Option[org.xast.xide.plugin.ActiveEditor] => Unit): Subscription = ???
       override def problems = ???
       override def onProblemsChanged(listener: org.xast.xide.core.diagnostic.Problems => Unit): Subscription = ???
-      override def openFile(file: java.nio.file.Path): Unit = ()
+      override def openFile(file: java.nio.file.Path, at: Option[org.xast.xide.core.diagnostic.TextPosition]): Unit = ()
 
    private val nowhere = Focus(textField = false, inEditor = false)
    private val inEditor = nowhere.copy(inEditor = true)

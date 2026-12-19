@@ -12,6 +12,7 @@ enum EditorAction:
    case MoveDown(shift: Boolean)
    case PressHome(shift: Boolean)
    case PressEnd(shift: Boolean)
+   case GoTo(line: Int, ch: Int)
 
    case SelectAll
    case Copy

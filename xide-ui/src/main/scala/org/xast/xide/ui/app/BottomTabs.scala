@@ -4,6 +4,7 @@ import scala.swing.{Component, Label, Swing, TabbedPane}
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
+import org.xast.xide.core.utils.discard
 import org.xast.xide.plugin.{BottomTab, XideHost}
 import org.xast.xide.ui.utils.XideStyle
 
@@ -16,7 +17,18 @@ final class BottomTabs extends TabbedPane:
 
    def open(tabs: List[BottomTab], host: XideHost): Unit =
       tabs.foreach: tab =>
-         pages += new TabbedPane.Page(tab.title, create(tab, host))
+         val page = new TabbedPane.Page(tab.title, create(tab, host))
+         pages += page
+
+         tab.label.foreach: label =>
+            def show(): Unit =
+               try
+                  page.title = label.text(host)
+               catch
+                  case NonFatal(e) => Log.error(s"Cannot update the `${tab.title}` tab", e)
+
+            show()
+            discard(label.onChange(host, () => show()))
 
    private def create(tab: BottomTab, host: XideHost): Component =
       try

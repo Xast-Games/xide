@@ -6,7 +6,7 @@ import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.config.XideConfig
-import org.xast.xide.core.diagnostic.Problems
+import org.xast.xide.core.diagnostic.{Problems, TextPosition}
 
 trait XideHost:
    def window: Window
@@ -17,7 +17,7 @@ trait XideHost:
    def onActiveEditorChanged(listener: Option[ActiveEditor] => Unit): Subscription
    def problems: Problems
    def onProblemsChanged(listener: Problems => Unit): Subscription
-   def openFile(file: Path): Unit
+   def openFile(file: Path, at: Option[TextPosition] = None): Unit
 
 final case class ActiveEditor(file: Path, session: EditorSession)
 

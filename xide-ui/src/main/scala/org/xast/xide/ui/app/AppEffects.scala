@@ -7,6 +7,7 @@ import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEffect, AppEvent, Answer}
+import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.workspace.RecentWorkspacesStore
@@ -26,7 +27,7 @@ final class AppEffects(
          val onDisk = Files.exists(file)
          val host: EditorHost = new EditorHost:
             override def dirtyChanged(dirty: Boolean): Unit = dispatch(AppEvent.DirtyChanged(id, dirty))
-            override def openFile(file: Path): Unit = dispatch(AppEvent.OpenFile(Workspace.normalize(file)))
+            override def openFile(file: Path, at: Option[TextPosition]): Unit = dispatch(AppEvent.OpenFile(Workspace.normalize(file), at))
 
          sessions.open(id, file, host) match
             case Right(_)    => dispatch(AppEvent.SessionOpened(id, onDisk))
@@ -39,6 +40,9 @@ final class AppEffects(
             .flatMap(_.handle(intent))
 
          dispatch(AppEvent.IntentFinished(id, intent, result))
+
+      case AppEffect.Reveal(id, at) =>
+         sessions.get(id).foreach(_.reveal(at))
 
       case AppEffect.DisposeSession(id) =>
          sessions.close(id)

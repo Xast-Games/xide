@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel}
 import org.xast.xide.core.config.XideConfig
-import org.xast.xide.core.diagnostic.Problems
+import org.xast.xide.core.diagnostic.{Problems, TextPosition}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
 import org.xast.xide.plugin.{ActiveEditor, Subscription, XideHost}
@@ -43,8 +43,8 @@ final class AppHost(
    override def onProblemsChanged(listener: Problems => Unit): Subscription =
       subscribe(problemListeners, listener)
 
-   override def openFile(file: Path): Unit =
-      dispatch(AppEvent.OpenFile(Workspace.normalize(file)))
+   override def openFile(file: Path, at: Option[TextPosition]): Unit =
+      dispatch(AppEvent.OpenFile(Workspace.normalize(file), at))
 
    def render(prev: AppModel, next: AppModel): Unit =
       if prev.workspace != next.workspace then

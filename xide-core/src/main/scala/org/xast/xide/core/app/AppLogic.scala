@@ -50,6 +50,7 @@ object AppLogic:
       case AppEffect.DisposeSession(_) 
          | AppEffect.SaveRecent(_) 
          | AppEffect.Check(_, _)
+         | AppEffect.Reveal(_, _)
          | AppEffect.ReportError(_) 
          | AppEffect.Exit => None
 
@@ -69,8 +70,11 @@ object AppLogic:
       case RecentCleared =>
          Effectful.pure(model.mapRecent(_ => RecentWorkspaces.empty))
 
-      case OpenFile(file) =>
-         model |> openFile(file)
+      case OpenFile(file, at) =>
+         val (next, effects) = model |> openFile(file)
+         val id = next.tabOf(file).map(_.id).orElse(next.pending.collectFirst { case (id, `file`) => id })
+
+         (next, effects ++ at.zip(id).map((at, id) => AppEffect.Reveal(id, at)))
 
       case SessionOpened(id, onDisk) =>
          model.pending.get(id) match

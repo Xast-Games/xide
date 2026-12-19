@@ -2,7 +2,7 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
-import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin}
+import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin, TextPosition}
 import org.xast.xide.core.editor.{EditorError, Intent}
 
 enum AppEvent:
@@ -10,7 +10,7 @@ enum AppEvent:
    case FolderChosen(dir: Path)
    case RecentCleared
 
-   case OpenFile(file: Path)
+   case OpenFile(file: Path, at: Option[TextPosition] = None)
    case SessionOpened(id: TabId, onDisk: Boolean)
    case SessionOpenFailed(id: TabId, error: EditorError)
    case DirtyChanged(id: TabId, dirty: Boolean)

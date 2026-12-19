@@ -25,7 +25,7 @@ class EditorSessionsTest extends munit.FunSuite:
 
    private val host: EditorHost = new EditorHost:
       override def dirtyChanged(dirty: Boolean): Unit = ()
-      override def openFile(file: Path): Unit = ()
+      override def openFile(file: Path, at: Option[org.xast.xide.core.diagnostic.TextPosition]): Unit = ()
 
    private val dir = FunFixture[Path](
       setup    = _ => Files.createTempDirectory("xide"),

@@ -1,13 +1,13 @@
 package org.xast.xide.logs_plugin
 
-import org.xast.xide.core.log.LogEntry
+import org.xast.xide.core.log.LogLevel
 
 import scala.swing.Table
 
-class LogLevelRenderer extends Table.LabelRenderer[LogEntry](
-   entry => (
-      entry.level.toIcon, 
-      entry.level.toString
+class LogLevelRenderer extends Table.LabelRenderer[LogLevel](
+   level => (
+      level.toIcon, 
+      level.toString
    )
 ):
 
@@ -15,7 +15,7 @@ class LogLevelRenderer extends Table.LabelRenderer[LogEntry](
       table: Table,
       isSelected: Boolean,
       hasFocus: Boolean,
-      entry: LogEntry,
+      level: LogLevel,
       row: Int,
       column: Int,
    ): Unit =
@@ -23,10 +23,10 @@ class LogLevelRenderer extends Table.LabelRenderer[LogEntry](
          table, 
          isSelected, 
          hasFocus, 
-         entry, 
+         level, 
          row, 
          column,
       )
 
       if !isSelected then
-         component.foreground = entry.level.toColor
+         component.foreground = level.toColor

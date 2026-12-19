@@ -76,6 +76,7 @@ def plugin(name: String): Project =
 
 lazy val folderTreePlugin = plugin("folder-tree")
 lazy val logsPlugin       = plugin("logs")
+lazy val problemsPlugin   = plugin("problems").settings(libraryDependencies += munit)
 lazy val rcPlugin         = plugin("rc")
 lazy val rustFilePlugin   = plugin("rust-file")
   .settings(
@@ -134,7 +135,7 @@ lazy val kebabEditor = Project("kebab-editor", file("vendor/KebabEditor/editor")
 
 lazy val kebabPlugin = plugin("kebab").dependsOn(kebabEditor)
 
-lazy val plugins = Seq(folderTreePlugin, kebabPlugin, logsPlugin, rcPlugin, rustFilePlugin, searchPlugin, settingsPlugin, terminalPlugin)
+lazy val plugins = Seq(folderTreePlugin, kebabPlugin, logsPlugin, problemsPlugin, rcPlugin, rustFilePlugin, searchPlugin, settingsPlugin, terminalPlugin)
 
 lazy val app = Project("xide-app", file("xide-app"))
   .dependsOn(core, ui)

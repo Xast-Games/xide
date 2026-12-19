@@ -244,6 +244,18 @@ object EditorLogic:
          else
             Effectful.pure(state)
 
+      case GoTo(line, ch) =>
+         val target = Math.max(0, Math.min(line, pieceTable.lineCount - 1))
+         val column = Math.max(0, Math.min(ch, lineLength(pieceTable, target)))
+         val top = target * metrics.fontMetrics.getHeight()
+         val visible = top >= state.scroll.y && top + metrics.fontMetrics.getHeight() <= state.scroll.y + metrics.size.height
+
+         val newState = state
+            |> moveCaret(false, _.mapCaret(_.moveTo(target, column).mapDesiredColumn(_ => None)))
+            |> unless(_ => visible, setScrollY(metrics, pieceTable.lineCount, top - metrics.size.height / 3))
+
+         (newState, List(Effect.RequestFocus, Effect.RestartCaretBlink))
+
       case Scroll(lines) =>
          val lineHeight = metrics.fontMetrics.getHeight()
          val newState = state |> setScrollY(

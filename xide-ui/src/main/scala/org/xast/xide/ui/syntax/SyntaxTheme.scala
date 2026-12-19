@@ -11,10 +11,34 @@ final case class SyntaxTheme(colors: Map[String, Color]):
 
 object SyntaxTheme:
 
-   def forDarkTheme(dark: Boolean): SyntaxTheme =
-      if dark then this.dark else light
+   val sosumi: SyntaxTheme =
+      val keyword = Color(0xe2a18f)
+      val method = Color(0x78a4f1)
+      val annotation = Color(0xb9c889)
+      val constant = Color(0xe55cbe)
+      val regular = Color(0xd0d0d4)
 
-   val dark: SyntaxTheme = SyntaxTheme(Map(
+      SyntaxTheme(Map(
+         "keyword"                  -> keyword,
+         "type"                     -> regular,
+         "constructor"              -> regular,
+         "function"                 -> method,
+         "function.macro"           -> method,
+         "string"                   -> Color(0x84ba8c),
+         "escape"                   -> keyword,
+         "comment"                  -> Color(0x8f9399),
+         "comment.documentation"    -> Color(0x72987f),
+         "constant"                 -> constant,
+         "constant.numeric"         -> Color(0x39c5d2),
+         "constant.builtin.boolean" -> keyword,
+         "attribute"                -> annotation,
+         "label"                    -> Color(0x27babf),
+         "property"                 -> constant,
+         "variable.builtin"         -> keyword,
+         "variable.parameter"       -> regular,
+      ))
+
+   val frutiger: SyntaxTheme = SyntaxTheme(Map(
       "keyword"               -> Color(0xc792ea),
       "type"                  -> Color(0x6fc3df),
       "constructor"           -> Color(0x6fc3df),
@@ -30,22 +54,4 @@ object SyntaxTheme:
       "property"              -> Color(0x9fd6cf),
       "variable.builtin"      -> Color(0xf07178),
       "variable.parameter"    -> Color(0xe3cfa5),
-   ))
-
-   val light: SyntaxTheme = SyntaxTheme(Map(
-      "keyword"               -> Color(0x8a3fc7),
-      "type"                  -> Color(0x0b7a8f),
-      "constructor"           -> Color(0x0b7a8f),
-      "function"              -> Color(0x2f5bd3),
-      "function.macro"        -> Color(0x0a6e9e),
-      "string"                -> Color(0x3c7a16),
-      "escape"                -> Color(0xb35a00),
-      "comment"               -> Color(0x7a7f87),
-      "comment.documentation" -> Color(0x6a7385),
-      "constant"              -> Color(0xb35a00),
-      "attribute"             -> Color(0x946200),
-      "label"                 -> Color(0x946200),
-      "property"              -> Color(0x1f6f68),
-      "variable.builtin"      -> Color(0xc0304a),
-      "variable.parameter"    -> Color(0x7a5a1e),
    ))

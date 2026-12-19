@@ -17,7 +17,7 @@ import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
 import org.xast.xide.plugin.{Checker, LanguageSupport}
 
-final class Checks(languages: List[LanguageSupport], config: XideConfig):
+final class Checks(languages: List[LanguageSupport], config: XideConfig, isLibrary: Path => Boolean = _ => false):
 
    private val running = ConcurrentHashMap[ProblemOrigin, Process]()
    private val started = mutable.Set.empty[ProblemOrigin]
@@ -29,6 +29,7 @@ final class Checks(languages: List[LanguageSupport], config: XideConfig):
          language <- languages
          checker  <- language.checker.toList
          settings <- CheckSettings.of(config, language, checker).toList
+         if !isLibrary(file)
          if language.claims(file) || settings.markers.exists(file.getFileName.toString == _)
          marked   <- Checks.marked(file, settings.markers).toList
       do

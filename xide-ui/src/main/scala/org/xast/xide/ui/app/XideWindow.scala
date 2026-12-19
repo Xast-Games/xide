@@ -5,8 +5,6 @@ import javax.swing.{JDialog, JFrame, UIManager, WindowConstants}
 
 import scala.swing.{BorderPanel, Button, Component, Frame, Menu, MenuBar, Orientation, SplitPane, Swing}
 
-import com.formdev.flatlaf.intellijthemes.materialthemeuilite.FlatMTGitHubDarkIJTheme
-
 import org.xast.xide.core.utils.{LucideIcon, discard}
 import org.xast.xide.ui.utils.XideStyle
 
@@ -100,7 +98,7 @@ object XideWindow:
       JDialog.setDefaultLookAndFeelDecorated(true)
       discard(UIManager.put("defaultFont", style.uiFont))
       discard(UIManager.put("monospaced.font", style.codeFont))
-      discard(FlatMTGitHubDarkIJTheme.setup())
+      style.theme.setup()
 
       val defaults = List[(String, AnyRef)](
          "TitlePane.iconSize"           -> Dimension(XideStyle.iconSize, XideStyle.iconSize),
@@ -110,7 +108,7 @@ object XideWindow:
          "TabbedPane.tabInsets"         -> Insets(6, 14, 6, 14),
          "TabbedPane.showTabSeparators" -> java.lang.Boolean.TRUE,
          "Component.focusWidth"         -> Integer.valueOf(3),
-         "Component.focusColor"         -> Color(172, 108, 64, 172),
+         "Component.focusColor"         -> style.theme.focus,
          "FileChooser.font"             -> style.uiFont,
          "FileChooser.listFont"         -> style.uiFont,
          "FileChooser.textFont"         -> style.uiFont,
