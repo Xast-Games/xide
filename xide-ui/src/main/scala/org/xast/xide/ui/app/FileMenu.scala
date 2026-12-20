@@ -1,7 +1,10 @@
 package org.xast.xide.ui.app
 
+import java.nio.file.Path
+
 import scala.swing.Menu
 
+import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.AppEvent
 import org.xast.xide.core.workspace.RecentWorkspaces
 import org.xast.xide.plugin.XideHost
@@ -28,17 +31,24 @@ final class FileMenu(commands: AppCommands, keymap: Keymap, host: XideHost, disp
       recentMenu.contents.clear()
 
       val workspaces = recent.items.flatMap(ws => ws.path.map(ws -> _))
+      val latest = recent.latestFolder
+      val (folders, files) = workspaces.partition:
+         case (Workspace.Directory(_), _) => true
+         case _                           => false
 
-      workspaces.zipWithIndex.foreach { case ((workspace, path), index) =>
+      def add(workspace: Workspace, path: Path): Unit =
          val item =
-            if index == 0 then CommandMenus.plainItem(path.toString)(Keymap.run(commands.openLatest, host))
+            if latest.contains(workspace) then CommandMenus.plainItem(path.toString)(Keymap.run(commands.openLatest, host))
             else CommandMenus.plainItem(path.toString)(commands.open(workspace))
 
-         if index == 0 then
+         if latest.contains(workspace) then
             keymap.bound(commands.openLatest).keys.foreach(CommandMenus.showKeys(item, _))
 
          recentMenu.contents += item
-      }
+
+      folders.foreach(add)
+      if folders.nonEmpty && files.nonEmpty then recentMenu.peer.addSeparator()
+      files.foreach(add)
 
       if workspaces.isEmpty then
          recentMenu.contents += CommandMenus.disabledItem("No recent workspaces")

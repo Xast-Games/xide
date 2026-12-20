@@ -13,11 +13,16 @@ class EditorStatus extends BorderPanel:
     private val activity: Label = new Label();
 
     val style = XideStyle.getCurrent()
+
     displayData.font = style.uiFont
+    displayData.foreground = Color(0x8a8f98)
+    displayData.border = Swing.EmptyBorder(0, 0, 0, 12)
+
     activity.font = style.uiFont
     activity.foreground = Color(0x8a8f98)
     activity.border = Swing.EmptyBorder(0, 12, 0, 0)
-    layout(displayData) = BorderPanel.Position.Center
+
+    layout(displayData) = BorderPanel.Position.East
     layout(activity) = BorderPanel.Position.West
 
     updateDisplayData()

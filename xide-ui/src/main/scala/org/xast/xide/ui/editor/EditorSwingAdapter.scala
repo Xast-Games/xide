@@ -29,6 +29,8 @@ object EditorSwingAdapter:
       
       case e: MouseReleased => A.MouseReleased(e.point.x, e.point.y)
 
+      case _: MouseExited => A.MouseExited
+
       case e: MouseWheelMoved => A.Scroll(e.rotation)
 
    private def keyAction(key: Key.Value, mods: Int): Option[A] =

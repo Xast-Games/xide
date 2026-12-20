@@ -263,14 +263,18 @@ object EditorLogic:
          Effectful.pure(state.copy(
             draggingScrollbar = false,
             draggingSelection = false,
+            hoveringThumb = isOverThumb(metrics, pieceTable.lineCount, x, y)(state),
          ))
 
       case MouseMoved(x: Int, y: Int) =>
-         val nowHovering = scrollbarVisible(metrics, pieceTable.lineCount) && isOverScrollbar(metrics, x)
+         val nowHovering = isOverThumb(metrics, pieceTable.lineCount, x, y)(state)
          val newState = state
-            |> when(_.hoveringScrollbar != nowHovering, s => s.mapHoveringScrollbar(_ => nowHovering))
+            |> when(_.hoveringThumb != nowHovering, s => s.mapHoveringThumb(_ => nowHovering))
 
          Effectful.pure(newState)
+
+      case MouseExited =>
+         Effectful.pure(state.copy(hoveringThumb = false))
 
       case MouseDragged(x: Int, y: Int) =>
          if state.draggingScrollbar then
@@ -454,22 +458,21 @@ object EditorLogic:
       val lineHeight = metrics.fontMetrics.getHeight()
       val contentHeight = lineCount * lineHeight
       val trackHeight = metrics.size.height
-      val thumbHeight = EditorStyleMetrics.computeThumbHeight(trackHeight, contentHeight)
+      val (thumbY, thumbHeight) = EditorStyleMetrics.thumbSpan(trackHeight, contentHeight, state.scroll.y)
       val maxThumbY = Math.max(1, trackHeight - thumbHeight)
       val maxScrollY = Math.max(0, contentHeight - trackHeight)
       val desiredThumbY = Math.max(0, Math.min(maxThumbY, clickY - thumbHeight / 2))
-      val scrolled = state |> setScrollY(metrics, lineCount,
-         if maxThumbY == 0 then 
-            0 
-         else 
-            (desiredThumbY.toLong * maxScrollY / maxThumbY).toInt
-      )
+      val onThumb = clickY >= thumbY && clickY < thumbY + thumbHeight
+      val scrolled =
+         if onThumb then state
+         else state |> setScrollY(metrics, lineCount, (desiredThumbY.toLong * maxScrollY / maxThumbY).toInt)
 
       scrolled.copy(
          draggingScrollbar = true,
-         scroll = state.scroll.copy(
+         hoveringThumb = true,
+         scroll = scrolled.scroll.copy(
             dragStartY = clickY, 
-            dragStartScrollY = state.scroll.y,
+            dragStartScrollY = scrolled.scroll.y,
          ),
       )
 
@@ -482,6 +485,13 @@ object EditorLogic:
 
    def isOverScrollbar(metrics: EditorStyleMetrics, x: Int): Boolean = 
       x >= metrics.size.width - EditorStyleMetrics.scrollbarWidth
+
+   def isOverThumb(metrics: EditorStyleMetrics, lineCount: Int, x: Int, y: Int)(state: EditorState): Boolean =
+      scrollbarVisible(metrics, lineCount) && isOverScrollbar(metrics, x) && {
+         val contentHeight = lineCount * metrics.fontMetrics.getHeight()
+         val (thumbY, thumbHeight) = EditorStyleMetrics.thumbSpan(metrics.size.height, contentHeight, state.scroll.y)
+         y >= thumbY && y < thumbY + thumbHeight
+      }
 
    def scrollbarVisible(metrics: EditorStyleMetrics, lineCount: Int): Boolean =
       lineCount * metrics.fontMetrics.getHeight() > metrics.size.height

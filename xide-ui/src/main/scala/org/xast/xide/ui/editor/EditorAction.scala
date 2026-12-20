@@ -36,6 +36,7 @@ enum EditorAction:
    case MouseMoved(x: Int, y: Int)
    case MouseDragged(x: Int, y: Int)
    case MouseReleased(x: Int, y: Int)
+   case MouseExited
 
    case Scroll(lines: Int)
    case BlinkCaret

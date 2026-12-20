@@ -16,6 +16,9 @@ final case class RecentWorkspaces(items: Vector[Workspace]):
 
       case Workspace.NewFile(_) | Workspace.Blank | Workspace.Combined(_) => this
 
+   def latestFolder: Option[Workspace] =
+      items.collectFirst { case folder @ Workspace.Directory(_) => folder }
+
    def toLines: Vector[String] = items.flatMap(_.path).map(_.toString)
 
 object RecentWorkspaces:

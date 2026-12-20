@@ -43,7 +43,7 @@ object EditorRepaint:
 
       val scrollbarRects =
          if lineCountChanged
-            || prev.hoveringScrollbar != next.hoveringScrollbar
+            || prev.hoveringThumb != next.hoveringThumb
             || prev.draggingScrollbar != next.draggingScrollbar
          then 
             List(scrollbarRect(metrics))

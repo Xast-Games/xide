@@ -23,6 +23,11 @@ class RecentWorkspacesTest extends munit.FunSuite:
       assertEquals(many.items.size, RecentWorkspaces.max)
       assertEquals(many.items.head, file(s"${RecentWorkspaces.max + 5}"))
 
+   test("the latest folder skips files opened after it"):
+      val folder = Directory(Path.of("/work"))
+      assertEquals(RecentWorkspaces(Vector(file("a"), folder, Directory(Path.of("/old")))).latestFolder, Some(folder))
+      assertEquals(recent("a", "b").latestFolder, None)
+
    test("only folders and existing files are listed"):
       val ignored = Vector(Blank, NewFile(Path.of("/new")), Combined(Vector(file("a"), file("b"))))
       assertEquals(ignored.foldLeft(recent("a"))(_.add(_)), recent("a"))

@@ -121,3 +121,28 @@ class EditorLogicTest extends munit.FunSuite:
       assertEquals(Typing.indentUnit(List("a", "    b", "        c")), "    ")
       assertEquals(Typing.indentUnit(List("a", "\tb", "\t\tc")), "\t")
       assertEquals(Typing.wordRange("let value = 1", 6), (4, 9))
+
+   test("a click on the scrollbar track jumps there and drags from it, a click on the thumb only grabs it, and only the thumb is hovered"):
+      val doc = Doc("|" + (1 to 400).map(i => s"line $i").mkString("\n"))
+      val x = metrics.size.width - 4
+      val contentHeight = doc.table.lineCount * fontMetrics.getHeight
+      def thumb = EditorStyleMetrics.thumbSpan(metrics.size.height, contentHeight, doc.model.state.scroll.y)
+
+      val _ = doc.run(A.MouseMoved(x, 600))
+      assert(!doc.model.state.hoveringThumb)
+      val _ = doc.run(A.MouseMoved(x, thumb._1 + 1))
+      assert(doc.model.state.hoveringThumb)
+
+      val _ = doc.run(A.MousePressed(x, 600, shift = false))
+      val jumped = doc.model.state.scroll.y
+      assert(jumped > 0)
+      assert(thumb._1 <= 600 && 600 < thumb._1 + thumb._2)
+
+      val _ = doc.run(A.MouseDragged(x, 610), A.MouseReleased(x, 610))
+      assert(doc.model.state.scroll.y > jumped)
+      assert(doc.model.state.hoveringThumb)
+
+      val grabbed = doc.model.state.scroll.y
+      val _ = doc.run(A.MousePressed(x, thumb._1 + 1, shift = false), A.MouseReleased(x, thumb._1 + 1), A.MouseExited)
+      assertEquals(doc.model.state.scroll.y, grabbed)
+      assert(!doc.model.state.hoveringThumb)

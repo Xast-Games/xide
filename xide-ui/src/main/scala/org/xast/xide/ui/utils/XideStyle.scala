@@ -37,7 +37,7 @@ object XideStyle:
    val iconSize: Int = 18
 
    private val uiFontPath = "fonts/inter/inter.ttf"
-   private val codeFontPath = "fonts/iosevka/SGr-Iosevka-Regular.ttc"
+   private val codeFontPath = "fonts/iosevka-xast/IosevkaXast-Medium.ttf"
    private val faviconPath = "icons/logo.svg"
    private val devResourceRoots = List(Path.of("src", "main", "resources"), Path.of("xide-ui", "src", "main", "resources"))
 

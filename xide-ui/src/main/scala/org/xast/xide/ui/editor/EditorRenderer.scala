@@ -49,7 +49,7 @@ object EditorRenderer:
       contentG.dispose()
 
       paintGutter(g, state, metrics, firstVisibleLine, lastVisibleLine, lineHeight)
-      paintScrollbar(g, pieceTable, state, metrics, width, height, lineHeight)
+      paintScrollbar(g, pieceTable, state, metrics, diagnostics, width, height, lineHeight)
 
    def paintText(
       contentG: Graphics2D, 
@@ -217,36 +217,45 @@ object EditorRenderer:
       pieceTable: MutablePieceTable,
       state: EditorState,
       metrics: EditorStyleMetrics,
+      diagnostics: Iterable[Diagnostic],
       width: Int,
       height: Int,
       lineHeight: Int,
    ): Unit =
-      val contentHeight = Math.max(1, pieceTable.lineCount * lineHeight)
-      if contentHeight <= height then
-         return
-
       val trackX = width - EditorStyleMetrics.scrollbarWidth
-      g.setColor(
-         if metrics.xideStyle.isDarkTheme then 
-            new Color(255, 255, 255, 30) 
-         else 
-            new Color(0, 0, 0, 40)
-      )
-      g.fillRect(trackX, 0, EditorStyleMetrics.scrollbarWidth, height)
+      val contentHeight = Math.max(1, pieceTable.lineCount * lineHeight)
 
-      val thumbHeight = EditorStyleMetrics.computeThumbHeight(height, contentHeight)
-      val maxScrollY = contentHeight - height
-      val maxThumbY = height - thumbHeight
-      val thumbY = 
-         if maxScrollY <= 0 then 
-            0 
-         else 
-            (state.scroll.y.toLong * maxThumbY / maxScrollY).toInt
+      paintMarkers(g, diagnostics, trackX, height, lineHeight, contentHeight)
 
-      g.setColor(
-         if state.hoveringScrollbar || state.draggingScrollbar then
-            metrics.xideStyle.shiftAccent(0.5f)
-         else
-            metrics.xideStyle.shiftAccent(0.35f)
-      )
-      g.fillRect(trackX + 2, thumbY, EditorStyleMetrics.scrollbarWidth - 4, thumbHeight)
+      if contentHeight > height then
+         val (thumbY, thumbHeight) = EditorStyleMetrics.thumbSpan(height, contentHeight, state.scroll.y)
+         g.setColor(thumbColor(state, metrics.xideStyle.isDarkTheme))
+         g.fillRect(trackX, thumbY, EditorStyleMetrics.scrollbarWidth, thumbHeight)
+
+   private def paintMarkers(
+      g: Graphics2D,
+      diagnostics: Iterable[Diagnostic],
+      trackX: Int,
+      height: Int,
+      lineHeight: Int,
+      contentHeight: Int,
+   ): Unit =
+      val scale = height.toDouble / Math.max(contentHeight, height)
+      val markerHeight = Math.max(3, (lineHeight * scale).round.toInt)
+      val markerWidth = EditorStyleMetrics.scrollbarWidth / 2
+      val worst = diagnostics
+         .filter(diagnostic => diagnostic.severity == Severity.Error || diagnostic.severity == Severity.Warning)
+         .groupMapReduce(_.range.start.line)(_.severity)((a, b) => if a.ordinal <= b.ordinal then a else b)
+
+      for (line, severity) <- worst.toList.sortBy(_._2.ordinal).reverse do
+         val y = Math.min(height - markerHeight, (line * lineHeight * scale).toInt)
+         g.setColor(severityColor(severity))
+         g.fillRect(trackX + EditorStyleMetrics.scrollbarWidth - markerWidth, y, markerWidth, markerHeight)
+
+   private def thumbColor(state: EditorState, dark: Boolean): Color =
+      (state.draggingScrollbar, state.hoveringThumb, dark) match
+         case (true, _, true)      => Color(191, 191, 191, 102)
+         case (true, _, false)     => Color(0, 0, 0, 153)
+         case (false, true, _)     => Color(100, 100, 100, 179)
+         case (false, false, true) => Color(121, 121, 121, 102)
+         case _                    => Color(100, 100, 100, 102)

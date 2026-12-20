@@ -10,6 +10,7 @@ object Dist {
 
   val installDist    = taskKey[File]("Puts the app, its libraries and launchers into target/install/xide")
   val syncDistLayout = taskKey[File]("Assembles dist/ with the app, libraries, plugins, launchers and bundled Temurin JDKs")
+  val packageApp     = taskKey[File]("Builds target/package/xide for this OS: a native xide launcher with a trimmed Java runtime (jlink + jpackage)")
 
   val mainClass  = "org.xast.xide.app.Main"
   val jvmOptions = Seq(
@@ -24,6 +25,8 @@ object Dist {
     "-XX:G1PeriodicGCInterval=30000",
   )
 
+  private val extraModules = Seq("jdk.charsets", "jdk.crypto.ec", "jdk.localedata", "jdk.zipfs")
+  private val locales      = Seq("en", "uk", "ru")
   private val jdkVersion = 25
   private val plugin     = "xide-.*-plugin-.*\\.jar".r
 
@@ -34,6 +37,50 @@ object Dist {
     write(out / "bin" / "xide", unixLauncher, executable = true)
     write(out / "bin" / "xide.bat", windowsLauncher, executable = false)
     out
+  }
+
+  def packageImage(classpath: Seq[File], mainJar: File, version: String, packaging: File, work: File, log: Logger): File = {
+    val input   = work / "input"
+    val runtime = work / "runtime"
+    val out     = work / "image"
+    IO.delete(work)
+    classpath.foreach(jar => IO.copyFile(jar, input / jar.getName))
+
+    val jars    = IO.listFiles(input).map(_.getAbsolutePath).sorted
+    val modules = Process(Seq(tool("jdeps"), "--ignore-missing-deps", "--print-module-deps", "--multi-release", jdkVersion.toString, "--class-path", jars.mkString(java.io.File.pathSeparator)) ++ jars).!!.trim.split(",").map(_.trim).filter(_.nonEmpty)
+    val wanted  = (modules ++ extraModules).distinct.filter(module => java.lang.module.ModuleFinder.ofSystem().find(module).isPresent)
+    log.info(s"Linking a Java runtime with ${wanted.mkString(", ")}")
+
+    run(Seq(tool("jlink"), "--add-modules", wanted.mkString(","), "--include-locales", locales.mkString(","), "--strip-debug", "--no-header-files", "--no-man-pages", "--compress", "zip-6", "--output", runtime.getAbsolutePath))
+
+    val icon = if (windows) packaging / "xide.ico" else packaging / "xide.png"
+    val options = jvmOptions.flatMap(option => Seq("--java-options", option))
+
+    run(Seq(
+      tool("jpackage"), "--type", "app-image",
+      "--name", "xide",
+      "--app-version", version.takeWhile(char => char.isDigit || char == '.'),
+      "--input", input.getAbsolutePath,
+      "--main-jar", mainJar.getName,
+      "--main-class", mainClass,
+      "--runtime-image", runtime.getAbsolutePath,
+      "--dest", out.getAbsolutePath,
+    ) ++ (if (icon.exists) Seq("--icon", icon.getAbsolutePath) else Nil) ++ options)
+
+    IO.delete(Seq(input, runtime))
+    out / "xide"
+  }
+
+  private def javaHome: File =
+    file(sys.props("java.home"))
+
+  private def windows: Boolean =
+    sys.props("os.name").toLowerCase.contains("win")
+
+  private def tool(name: String): String = {
+    val found = javaHome / "bin" / (if (windows) s"$name.exe" else name)
+    if (!found.exists) sys.error(s"`$name` is missing in ${javaHome}: run sbt on a full JDK $jdkVersion")
+    found.getAbsolutePath
   }
 
   def sync(dist: File, appJar: File, classpath: Seq[File], downloads: File, log: Logger): File = {

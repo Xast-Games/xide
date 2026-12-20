@@ -6,17 +6,17 @@
 #   --icon=NAME                           the icon to install: default, gruvbox or tela
 #
 # Installs (no root needed):
-#   ~/.local/share/xide/                                  the application (sbt installDist)
+#   ~/.local/share/xide/                                  the application with its own Java (sbt xide-app/packageApp)
 #   ~/.local/bin/xide                                     a link to its launcher
 #   ~/.local/share/applications/xide.desktop              the menu / dock entry
 #   ~/.local/share/icons/hicolor/scalable/apps/xide.svg
 #
-# The app needs Java 25 or newer at run time: JAVA_HOME if set, else `java` on PATH.
+# Building needs sbt running on a full JDK 25 (jlink and jpackage); the installed app needs no Java.
+# A previous install, packaged or not, is removed completely before the new one takes its place.
 set -euo pipefail
 
 APP_ID="xide"
 APP_NAME="Xide"
-MIN_JAVA=25
 WM_CLASS="org-xast-xide-app-Main"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -25,7 +25,8 @@ APP_DIR="$DATA_HOME/$APP_ID"
 BIN_LINK="$HOME/.local/bin/$APP_ID"
 DESKTOP_FILE="$DATA_HOME/applications/$APP_ID.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/$APP_ID.svg"
-BUILD_DIR="$REPO/xide-app/target/install/$APP_ID"
+STAGE_DIR="$APP_DIR.new"
+BUILD_DIR="$REPO/xide-app/target/package/image/$APP_ID"
 LOGO_DIR="$REPO/xide-ui/src/main/resources/icons"
 
 logo_for() {
@@ -53,11 +54,13 @@ refresh_caches() {
 }
 
 # Only ever delete a folder that holds this app's launcher, never an unrelated one.
+check_app_dir() {
+    [ ! -e "$APP_DIR" ] || [ -x "$APP_DIR/bin/$APP_ID" ] || die "$APP_DIR exists but is not a $APP_NAME install; not touching it"
+}
+
 remove_app_dir() {
-    if [ -e "$APP_DIR" ]; then
-        [ -x "$APP_DIR/bin/$APP_ID" ] || die "$APP_DIR exists but is not a $APP_NAME install; not touching it"
-        rm -rf "$APP_DIR"
-    fi
+    check_app_dir
+    rm -rf "$APP_DIR"
 }
 
 remove_bin_link() {
@@ -71,30 +74,15 @@ remove_bin_link() {
 uninstall() {
     say "Removing $APP_NAME"
     remove_app_dir
+    rm -rf "$STAGE_DIR"
     remove_bin_link
     rm -f "$DESKTOP_FILE" "$ICON_FILE"
     refresh_caches
     say "Removed"
 }
 
-check_java() {
-    local java
-    if [ -n "${JAVA_HOME:-}" ]; then
-        java="$JAVA_HOME/bin/java"
-    else
-        java="$(command -v java || true)"
-    fi
-    [ -n "$java" ] && [ -x "$java" ] || die "Java $MIN_JAVA+ is needed to run $APP_NAME, but no java was found (set JAVA_HOME or install a JDK)"
-
-    # `java -version` prints e.g.: openjdk version "25.0.4" 2026-08-18
-    local version major
-    version="$("$java" -version 2>&1 | sed -n 's/.*version "\([^"]*\)".*/\1/p' | head -n 1)"
-    major="${version%%[.+-]*}"
-    [[ "$major" =~ ^[0-9]+$ ]] || die "could not read the Java version from $java"
-    if [ "$major" -lt "$MIN_JAVA" ]; then
-        die "$APP_NAME needs Java $MIN_JAVA+, but $java is Java $version"
-    fi
-    say "Using Java $version ($java)"
+check_sbt() {
+    command -v sbt >/dev/null || die "sbt is needed to build $APP_NAME"
 }
 
 # The logo is stored in Git LFS; without `git lfs pull` the file is only a pointer.
@@ -131,12 +119,17 @@ EOF
 
 install() {
     check_logo
-    check_java
+    check_sbt
+    check_app_dir
 
     # Build before touching the old install, so a failed build leaves it working.
     say "Building"
-    (cd "$REPO" && sbt -batch --error xide-app/installDist)
+    (cd "$REPO" && sbt -batch --error xide-app/packageApp)
     [ -x "$BUILD_DIR/bin/$APP_ID" ] || die "build did not produce $BUILD_DIR/bin/$APP_ID"
+
+    rm -rf "$STAGE_DIR"
+    mkdir -p "$(dirname "$APP_DIR")"
+    cp -r "$BUILD_DIR" "$STAGE_DIR"
 
     if [ -e "$APP_DIR" ]; then
         say "Replacing the existing install in $APP_DIR"
@@ -144,8 +137,7 @@ install() {
         say "Installing to $APP_DIR"
     fi
     remove_app_dir
-    mkdir -p "$(dirname "$APP_DIR")"
-    cp -r "$BUILD_DIR" "$APP_DIR"
+    mv "$STAGE_DIR" "$APP_DIR"
 
     mkdir -p "$(dirname "$BIN_LINK")"
     remove_bin_link
@@ -183,5 +175,5 @@ LOGO="$(logo_for "$ICON")" || die "unknown icon '$ICON' (use default, gruvbox or
 case "$ACTION" in
     install)   install ;;
     uninstall) uninstall ;;
-    help)      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+    help)      sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

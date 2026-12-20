@@ -40,10 +40,10 @@ final class AppCommands(
 
    val openLatest: Command = Command(
       id      = CommandId("xide.openLatest"),
-      title   = "Open the latest workspace",
+      title   = "Open the latest folder",
       keys    = Some(Keys.ctrlShift(VK_R)),
-      enabled = _ => model().recent.items.nonEmpty,
-      run     = _ => model().recent.items.headOption.foreach(open),
+      enabled = _ => model().recent.latestFolder.nonEmpty,
+      run     = _ => model().recent.latestFolder.foreach(open),
    )
 
    val save: Command = Command(

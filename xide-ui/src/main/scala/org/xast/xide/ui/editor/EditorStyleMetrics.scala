@@ -27,7 +27,7 @@ object EditorStyleMetrics:
    final val gutterRightMargin: Int = 28
    final val gutterPadding: Int = 32
    final val defaultGutterWidth: Int = 40
-   final val fontSize: Float = 20f
+   final val fontSize: Float = 22f
 
    def initial(component: Component): EditorStyleMetrics =
       val xideStyle = XideStyle.getCurrent()
@@ -53,3 +53,11 @@ object EditorStyleMetrics:
          EditorStyleMetrics.scrollbarMinThumb, 
          (trackHeight.toLong * trackHeight / contentHeight).toInt
       )
+
+   def thumbSpan(trackHeight: Int, contentHeight: Int, scrollY: Int): (Int, Int) =
+      val thumbHeight = computeThumbHeight(trackHeight, contentHeight)
+      val maxThumbY = trackHeight - thumbHeight
+      val maxScrollY = contentHeight - trackHeight
+      val thumbY = if maxScrollY <= 0 then 0 else (scrollY.toLong * maxThumbY / maxScrollY).toInt
+
+      (thumbY, thumbHeight)

@@ -152,6 +152,15 @@ lazy val app = Project("xide-app", file("xide-app"))
       target.value / "install" / "xide",
     ),
 
+    Dist.packageApp := Dist.packageImage(
+      (Runtime / fullClasspath).value.files,
+      (Compile / packageBin).value,
+      version.value,
+      baseDirectory.value / "src" / "main" / "packaging",
+      target.value / "package",
+      streams.value.log,
+    ),
+
     Dist.syncDistLayout := Dist.sync(
       (ThisBuild / baseDirectory).value / "dist",
       (Compile / packageBin).value,

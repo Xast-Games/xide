@@ -14,7 +14,7 @@ import org.xast.xide.ui.navigation.{Completer, Completion, Completions}
 import org.xast.xide.ui.syntax.{Change, Lines, SyntaxDocument}
 
 import scala.swing.{Action, Component, MenuItem, PopupMenu}
-import scala.swing.event.{Event, FocusLost, Key, KeyPressed, MouseExited, MouseMoved, MousePressed, UIElementResized}
+import scala.swing.event.{Event, FocusLost, Key, KeyPressed, MouseExited, MouseMoved, MousePressed, MouseWheelMoved, UIElementResized}
    
 class EditorComponent(
    val content: String,
@@ -109,10 +109,14 @@ class EditorComponent(
       case e: MouseMoved =>
          pointer = Some(e.point)
          if (e.modifiers & Key.Modifier.Control) != 0 then updateLink() else clearLink()
+         if waiting.isEmpty then restCursor()
 
       case _: MouseExited =>
          pointer = None
          clearLink()
+
+      case _: MouseWheelMoved =>
+         pointer.foreach(point => dispatch(EditorAction.MouseMoved(point.x, point.y)))
 
       case _: FocusLost =>
          closeCompletion()
@@ -159,7 +163,7 @@ class EditorComponent(
    def done(): Unit =
       waiting = None
       waitCursor.stop()
-      cursor = Cursor.getPredefinedCursor(if linked.isDefined then Cursor.HAND_CURSOR else Cursor.TEXT_CURSOR)
+      restCursor()
 
    def completeNow(): Unit =
       completeDelay.stop()
@@ -303,7 +307,7 @@ class EditorComponent(
          refineCompletion()
          if completion.visible then completeDelay.restart()
 
-      case EditorAction.BlinkCaret | EditorAction.MouseMoved(_, _) | EditorAction.Replace(_, _, _, _) => ()
+      case EditorAction.BlinkCaret | EditorAction.MouseMoved(_, _) | EditorAction.MouseExited | EditorAction.Replace(_, _, _, _) => ()
 
       case _ => closeCompletion()
 
@@ -427,8 +431,16 @@ class EditorComponent(
    private def showLink(range: Option[TextRange]): Unit =
       if range != linked then
          linked = range
-         if waiting.isEmpty then cursor = Cursor.getPredefinedCursor(if range.isDefined then Cursor.HAND_CURSOR else Cursor.TEXT_CURSOR)
+         if waiting.isEmpty then restCursor()
          repaintFull()
+
+   private def restCursor(): Unit =
+      val kind =
+         if linked.isDefined then Cursor.HAND_CURSOR
+         else if pointer.exists(point => EditorLogic.isOverScrollbar(metrics, point.x)) then Cursor.DEFAULT_CURSOR
+         else Cursor.TEXT_CURSOR
+
+      if cursor.getType != kind then cursor = Cursor.getPredefinedCursor(kind)
 
    private def clearLink(): Unit =
       cancelLinking()

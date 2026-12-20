@@ -29,7 +29,7 @@ case class EditorState(
    scroll: Scroll,
    draggingSelection: Boolean = false,
    draggingScrollbar: Boolean = false,
-   hoveringScrollbar: Boolean = false,
+   hoveringThumb: Boolean = false,
    caretVisible: Boolean = true,
    gutterWidth: Int = EditorStyleMetrics.defaultGutterWidth,
    indentUnit: String = "    ",
@@ -50,8 +50,8 @@ case class EditorState(
    def mapDraggingScrollbar(f: Boolean => Boolean): EditorState = 
       copy(draggingScrollbar = f(draggingScrollbar))
 
-   def mapHoveringScrollbar(f: Boolean => Boolean): EditorState = 
-      copy(hoveringScrollbar = f(hoveringScrollbar))
+   def mapHoveringThumb(f: Boolean => Boolean): EditorState = 
+      copy(hoveringThumb = f(hoveringThumb))
 
    def mapCaretVisible(f: Boolean => Boolean): EditorState = 
       copy(caretVisible = f(caretVisible))
