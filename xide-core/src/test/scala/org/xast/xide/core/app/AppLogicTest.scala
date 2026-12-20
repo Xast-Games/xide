@@ -5,6 +5,7 @@ import java.nio.file.Path
 import scala.util.Random
 
 import org.xast.xide.core.Workspace
+import org.xast.xide.core.config.{ConfigField, ConfigValue, XideConfig}
 import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin, Severity, TextPosition, TextRange}
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.workspace.RecentWorkspaces
@@ -103,6 +104,23 @@ class AppLogicTest extends munit.FunSuite:
       assert(!tab(saved, a).dirty)
       assertEquals(saved.workspace, Workspace.ExistingFile(a))
       assertEquals(effects, List(AppEffect.Check(a, CheckTrigger.Saved), AppEffect.SaveRecent(RecentWorkspaces(Vector(Workspace.ExistingFile(a))))))
+
+   test("a changed setting is written, an unchanged one is not"):
+      val field = ConfigField("Size", ConfigValue.Integer(18))
+      val (changed, effects) = run(blank, AppEvent.SettingChanged("editor", "fontSize", Some(field)))
+      assertEquals(changed.config.field("editor", "fontSize"), Some(field))
+      assertEquals(effects, List(AppEffect.WriteConfig(changed.config)))
+
+      assertEquals(run(changed, AppEvent.SettingChanged("editor", "fontSize", Some(field)))._2, Nil)
+      assertEquals(run(changed, AppEvent.SettingChanged("editor", "fontSize", None))._1.config, XideConfig.empty)
+
+   test("saving the config file in an editor loads it again"):
+      val model = opened(a).copy(configFile = Some(a))
+      val (_, effects) = run(model, AppEvent.IntentFinished(tab(model, a).id, Intent.Save, Right(())))
+      assert(effects.contains(AppEffect.LoadConfig), effects.toString)
+
+      val loaded = XideConfig.empty.updated("search", "maxResults", Some(ConfigField("", ConfigValue.Integer(10))))
+      assertEquals(run(model, AppEvent.ConfigLoaded(loaded)), (model.copy(config = loaded), Nil))
 
    test("closing picks the right one of two files with the same name"):
       val first = Path.of("/one/level.gltf")

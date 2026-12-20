@@ -60,7 +60,7 @@ class SearchTest extends munit.FunSuite:
       val pattern = SearchQuery("needle").pattern.toOption.get
       val results = Vector.newBuilder[FileMatches]
       val open = Map(root.resolve("src/b.rs") -> "unsaved needle")
-      val limited = Searcher.run(root, files, pattern, SearchQuery("needle").files, open, () => false, results += _)
+      val limited = Searcher.run(root, files, pattern, SearchQuery("needle").files, open, 20000, () => false, results += _)
 
       assert(!limited)
       assertEquals(results.result().map(found => root.relativize(found.file).toString.replace('\\', '/') -> found.matches.map(_.line)).toSet, Set("src/a.rs" -> Vector(0), "src/b.rs" -> Vector(0)))

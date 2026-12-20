@@ -2,6 +2,7 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
+import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.editor.Intent
 import org.xast.xide.core.workspace.RecentWorkspaces
@@ -14,6 +15,8 @@ enum AppEffect:
    case AskUnsaved(tab: TabId, file: Path)
    case SaveRecent(recent: RecentWorkspaces)
    case Check(file: Path, trigger: CheckTrigger)
+   case WriteConfig(config: XideConfig)
+   case LoadConfig
    case ReportError(message: String)
    case Exit
 

@@ -12,6 +12,7 @@ final class FolderTreePanel(host: XideHost) extends BorderPanel:
    private var directory: Option[Path] = None
    private var watcher: Option[DirectoryWatcher] = None
    private var tree: Option[FolderTree] = None
+   private var model: Option[FolderTreeModel] = None
 
    reactions += {
       case FolderTree.Opened(_, file) => 
@@ -30,12 +31,15 @@ final class FolderTreePanel(host: XideHost) extends BorderPanel:
 
    val _ = host.onProblemsChanged(problems => tree.foreach(_.mark(problems.marks)))
 
+   val _ = host.onConfigChanged(config => model.foreach(_.hide(FolderTreeSettings.hidden.read(config))))
+
    private def show(dir: Option[Path]): Unit =
       watcher.foreach(_.close())
       tree.foreach(deafTo(_))
       directory = dir
 
-      val models = dir.map(dir => dir -> FolderTreeModel(dir.toFile))
+      val models = dir.map(dir => dir -> FolderTreeModel(dir.toFile, FolderTreeSettings.hidden.read(host.config)))
+      model = models.map(_._2)
 
       watcher = models.flatMap: (dir, model) =>
          DirectoryWatcher.start(dir, changed => Swing.onEDT(changed.foreach(model.refreshDirectory)))

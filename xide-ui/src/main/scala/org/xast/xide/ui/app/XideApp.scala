@@ -8,19 +8,21 @@ import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEffect, AppEvent, AppLogic, AppModel, Runtime, ToolId}
-import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.config.{SettingsGroup, XideConfig, XideConfigStore}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.XideDirs
 import org.xast.xide.core.workspace.RecentWorkspacesStore
 import org.xast.xide.plugin.{Contribution, EditorSession, MenuEntry, SideBarTool, ToolKind, XideHost, XidePlugin}
-import org.xast.xide.ui.check.Checks
+import org.xast.xide.ui.check.{CheckSettings, Checks}
 import org.xast.xide.ui.navigation.Navigator
 import org.xast.xide.ui.editor.{BinaryFileProvider, TextEditorProvider}
 import org.xast.xide.ui.keymap.{Keymap, KeymapConfig, KeymapDispatcher}
+import org.xast.xide.ui.utils.{XideStyle, XideTheme}
 
 final class XideApp(
    initialWorkspace: Workspace,
    plugins: List[XidePlugin],
+   configStore: XideConfigStore,
    config: XideConfig,
 ):
 
@@ -48,7 +50,13 @@ final class XideApp(
       List(TextEditorProvider(languages, Some(navigator)), BinaryFileProvider),
    )
 
-   private val host: AppHost = AppHost(() => window, config, () => runtime.model, sessions, dispatch)
+   private val settings = List(
+      SettingsGroup("Appearance", List(XideTheme.setting)),
+      SettingsGroup("Editor", List(XideStyle.fontSize)),
+      CheckSettings.group(languages),
+   ) ++ contributions.collect { case Contribution.Settings(group) => group }
+
+   private val host: AppHost = AppHost(() => window, configStore.file, () => settings, () => runtime.model, sessions, dispatch)
    private val tools = uniqueTools(contributions.collect { case Contribution.Tool(tool) => tool })
    private val toolPanels = mutable.Map.empty[ToolId, swing.Component]
 
@@ -70,10 +78,10 @@ final class XideApp(
       toggleBottomPanel = () => Keymap.run(commands.toggleBottomPanel, host),
    )
 
-   private val effects = AppEffects(sessions, recentStore, Checks(languages, config, navigator.isLibrary), () => Some(window), () => System.exit(0))
+   private val effects = AppEffects(sessions, recentStore, configStore, Checks(languages, () => runtime.model.config, navigator.isLibrary), () => Some(window), () => System.exit(0))
 
    private val runtime: Runtime[AppModel, AppEvent, AppEffect] = Runtime(
-      initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id)),
+      initial      = AppLogic.init(initialWorkspace, recentStore.load(), tools.find(_.openAtStart).map(_.id), config, Some(Workspace.normalize(configStore.file))),
       update       = AppLogic.update,
       render       = render,
       runEffect    = effects.run,

@@ -3,6 +3,7 @@ package org.xast.xide.core.app
 import java.nio.file.Path
 
 import org.xast.xide.core.Workspace
+import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.diagnostic.Problems
 import org.xast.xide.core.workspace.RecentWorkspaces
 
@@ -16,6 +17,8 @@ final case class AppModel(
    sideBar: Option[ToolId] = None,
    bottomPanel: Boolean = true,
    problems: Problems = Problems.empty,
+   config: XideConfig = XideConfig.empty,
+   configFile: Option[Path] = None,
    nextId: Long = 0,
 ):
 

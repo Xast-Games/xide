@@ -5,7 +5,7 @@ import org.xast.xide.core.config.{ConfigField, ConfigValue, XideConfig}
 class XideThemeTest extends munit.FunSuite:
 
    private def configured(name: String): XideConfig =
-      XideConfig(Map(XideTheme.section -> Map(XideTheme.key -> ConfigField("", ConfigValue.Text(name)))))
+      XideConfig(Map(XideTheme.setting.section -> Map(XideTheme.setting.key -> ConfigField("", ConfigValue.Text(name)))))
 
    test("Sosumi is the default theme"):
       assertEquals(XideTheme.of(XideConfig.empty).name, "Sosumi")

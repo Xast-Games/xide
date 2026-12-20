@@ -1,15 +1,26 @@
 package org.xast.xide.core.config
 
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, StandardCopyOption}
 
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
 
-final class XideConfigStore(file: Path):
+final class XideConfigStore(val file: Path):
 
    def load(): XideConfig =
       if Files.exists(file) then read() else create()
+
+   def save(config: XideConfig): Unit =
+      try
+         val original = if Files.exists(file) then Files.readString(file) else ""
+         val temporary = file.resolveSibling(s"${file.getFileName}.tmp")
+
+         val _ = Files.createDirectories(file.getParent)
+         val _ = Files.writeString(temporary, XideConfig.merge(original, config))
+         val _ = Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+      catch
+         case NonFatal(e) => Log.error(s"Cannot save config `$file`", e)
 
    private def read(): XideConfig =
       try

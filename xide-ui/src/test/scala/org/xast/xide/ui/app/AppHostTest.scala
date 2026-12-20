@@ -7,7 +7,6 @@ import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel, Tab, TabId}
-import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.workspace.RecentWorkspaces
 import org.xast.xide.plugin.{ActiveEditor, Claim, EditorHost, EditorProvider, EditorSession}
@@ -23,7 +22,7 @@ class AppHostTest extends munit.FunSuite:
    private val blank = AppModel(Workspace.Blank, RecentWorkspaces.empty)
 
    private def host(model: AppModel = blank, sent: mutable.ListBuffer[AppEvent] = mutable.ListBuffer.empty): AppHost =
-      AppHost(() => null.asInstanceOf[Window], XideConfig.empty, () => model, EditorSessions(Nil, List(nothing)), sent += _)
+      AppHost(() => null.asInstanceOf[Window], java.nio.file.Path.of("xide.toml"), () => Nil, () => model, EditorSessions(Nil, List(nothing)), sent += _)
 
    test("workspace listeners hear only real changes and stop after close"):
       val app = host()

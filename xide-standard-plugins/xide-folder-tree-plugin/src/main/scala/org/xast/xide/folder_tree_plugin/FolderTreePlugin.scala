@@ -18,5 +18,6 @@ class FolderTreePlugin extends XidePlugin:
          kind        = ToolKind.Panel(host => FolderTreePanel(host)),
          order       = 0,
          openAtStart = true,
-      ))
+      )),
+      Contribution.Settings(FolderTreeSettings.group),
    )

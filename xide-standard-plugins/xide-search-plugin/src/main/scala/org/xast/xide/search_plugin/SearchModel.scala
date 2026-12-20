@@ -28,7 +28,7 @@ final case class SearchModel(
       case SearchStatus.Running if matches == 0 => "Searching…"
       case SearchStatus.Done(_) if matches == 0 => "No results"
       case SearchStatus.Running          => counts
-      case SearchStatus.Done(limited)    => if limited then s"$counts, stopped at ${Searcher.maxMatches}" else counts
+      case SearchStatus.Done(limited)    => if limited then s"$counts, stopped at the limit" else counts
 
    def counts: String =
       s"${SearchModel.count(matches, "result")} in ${SearchModel.count(found.size, "file")}"

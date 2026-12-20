@@ -2,6 +2,7 @@ package org.xast.xide.core.app
 
 import java.nio.file.Path
 
+import org.xast.xide.core.config.{ConfigField, XideConfig}
 import org.xast.xide.core.diagnostic.{Diagnostic, ProblemOrigin, TextPosition}
 import org.xast.xide.core.editor.{EditorError, Intent}
 
@@ -28,6 +29,9 @@ enum AppEvent:
    case IntentFinished(id: TabId, intent: Intent, result: Either[EditorError, Unit])
 
    case CheckFinished(origin: ProblemOrigin, result: Either[String, Map[Path, Vector[Diagnostic]]])
+
+   case SettingChanged(section: String, key: String, field: Option[ConfigField])
+   case ConfigLoaded(config: XideConfig)
 
    case QuitRequested
 

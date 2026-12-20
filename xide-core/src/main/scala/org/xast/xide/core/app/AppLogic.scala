@@ -4,6 +4,7 @@ import java.nio.file.Path
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.AppEvent.*
+import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.utils.*
 import org.xast.xide.core.workspace.RecentWorkspaces
@@ -14,8 +15,10 @@ object AppLogic:
       workspace: Workspace,
       recent: RecentWorkspaces,
       sideBar: Option[ToolId] = None,
+      config: XideConfig = XideConfig.empty,
+      configFile: Option[Path] = None,
    ): Effectful[AppModel] =
-      val initial = AppModel(workspace, recent, sideBar = sideBar)
+      val initial = AppModel(workspace, recent, sideBar = sideBar, config = config, configFile = configFile)
 
       val withFolder = workspace.directory.fold(initial)(dir =>
          initial |> addRecent(Workspace.Directory(dir))
@@ -50,6 +53,8 @@ object AppLogic:
       case AppEffect.DisposeSession(_) 
          | AppEffect.SaveRecent(_) 
          | AppEffect.Check(_, _)
+         | AppEffect.WriteConfig(_)
+         | AppEffect.LoadConfig
          | AppEffect.Reveal(_, _)
          | AppEffect.ReportError(_) 
          | AppEffect.Exit => None
@@ -168,12 +173,13 @@ object AppLogic:
                   |> addRecent(Workspace.ExistingFile(tab.file))
 
                val check = Option.unless(model |> isQuitting)(AppEffect.Check(tab.file, CheckTrigger.Saved))
+               val reload = Option.when(model.configFile.contains(tab.file))(AppEffect.LoadConfig)
 
                val (next, effects) =
                   if model |> isClosing(id) then newModel |> continueClosing(tab)
                   else Effectful.pure(newModel)
 
-               (next, check.toList ++ effects)
+               (next, check.toList ++ reload.toList ++ effects)
 
             case None =>
                Effectful.pure(model)
@@ -194,6 +200,13 @@ object AppLogic:
 
       case CheckFinished(origin, Left(error)) =>
          (model, List(AppEffect.ReportError(s"${origin.source} failed in `${origin.root}`: $error")))
+
+      case SettingChanged(section, key, field) =>
+         val config = model.config.updated(section, key, field)
+         (model.copy(config = config), Option.when(config != model.config)(AppEffect.WriteConfig(config)).toList)
+
+      case ConfigLoaded(config) =>
+         Effectful.pure(model.copy(config = config))
 
       case QuitRequested =>
          if model.closing.isDefined then

@@ -11,5 +11,6 @@ class TerminalPlugin extends XidePlugin:
    override def contributions: List[Contribution] = List(
       Contribution.BottomPanel(
          BottomTab("Terminal", host => TerminalView(host))
-      )
+      ),
+      Contribution.Settings(TerminalSettings.group),
    )

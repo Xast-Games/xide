@@ -25,6 +25,10 @@ class KeymapTest extends munit.FunSuite:
    private val host: XideHost = new XideHost:
       override def window = ???
       override def config = ???
+      override def onConfigChanged(listener: org.xast.xide.core.config.XideConfig => Unit): Subscription = ???
+      override def configFile = ???
+      override def settings = Nil
+      override def change[A](setting: org.xast.xide.core.config.Setting[A], value: Option[A]): Unit = ()
       override def workspace = ???
       override def onWorkspaceChanged(listener: org.xast.xide.core.Workspace => Unit): Subscription = ???
       override def activeEditor = None

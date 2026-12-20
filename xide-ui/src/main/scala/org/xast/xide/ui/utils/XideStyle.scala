@@ -12,12 +12,15 @@ import scala.util.control.NonFatal
 
 import com.formdev.flatlaf.extras.FlatSVGIcon
 
+import org.xast.xide.core.config.{Setting, SettingKind}
+
 final case class XideStyle(
    uiFont: Font,
    codeFont: Font,
    favicon: Image,
    windowSize: Dimension,
    theme: XideTheme,
+   editorFontSize: Float,
 ):
 
    def backgroundColor: Color = UIManager.getColor("Panel.background")
@@ -49,12 +52,16 @@ object XideStyle:
    def setCurrent(style: XideStyle): Unit =
       current = Some(style)
 
-   def defaultStyle(theme: XideTheme): XideStyle = XideStyle(
+   val fontSize: Setting[Long] =
+      Setting("editor", "fontSize", "Font size", "Size of the code font in points", 22L, SettingKind.Number(8, 72), restart = true)
+
+   def defaultStyle(theme: XideTheme, editorFontSize: Float = 22f): XideStyle = XideStyle(
       uiFont     = loadFont(uiFontPath, 16f, ligatures = false),
       codeFont   = loadFont(codeFontPath, 14f, ligatures = true),
       favicon    = loadImage(faviconPath),
       windowSize = Dimension(1600, 900),
       theme      = theme,
+      editorFontSize = editorFontSize,
    )
 
    def lighten(color: Color, fraction: Float): Color =

@@ -51,7 +51,7 @@ class SearchLogicTest extends munit.FunSuite:
 
       val (done, _) = SearchLogic.update(fresh, Finished(second.run, limited = true))
       assertEquals(done.status, SearchStatus.Done(true))
-      assertEquals(done.summary, s"3 results in 2 files, stopped at ${Searcher.maxMatches}")
+      assertEquals(done.summary, "3 results in 2 files, stopped at the limit")
 
    test("filters count only while they are shown"):
       val (hidden, effects) = run(FolderChanged(Some(folder)), QueryEdited("fn"), IncludeEdited("*.rs"))

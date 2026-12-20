@@ -45,9 +45,14 @@ final class TerminalView(host: XideHost) extends BorderPanel:
 
       Swing.onEDT(fitSize(terminal, process))
 
+   private def command: List[String] =
+      Some(TerminalSettings.shell.read(host.config).map(_.trim).filter(_.nonEmpty))
+         .filter(_.nonEmpty)
+         .getOrElse(if windows then List("cmd.exe") else List("/bin/bash", "-l"))
+
    private def startShell(directory: Option[Path]): Option[PtyProcess] =
       val builder = PtyProcessBuilder()
-         .setCommand(if windows then Array("cmd.exe") else Array("/bin/bash", "-l"))
+         .setCommand(command.toArray)
          .setEnvironment((sys.env + ("TERM" -> "xterm-256color")).asJava)
          .setInitialColumns(80)
          .setInitialRows(24)

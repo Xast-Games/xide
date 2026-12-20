@@ -28,6 +28,9 @@ final case class SearchQuery(
 
 final class FileFilter(include: List[Pattern], exclude: List[Pattern]):
 
+   def excluding(more: List[Pattern]): FileFilter =
+      FileFilter(include, exclude ++ more)
+
    def accepts(relative: String): Boolean =
       val path = relative.replace('\\', '/')
       (include.isEmpty || include.exists(_.matcher(path).matches)) && !exclude.exists(_.matcher(path).matches)

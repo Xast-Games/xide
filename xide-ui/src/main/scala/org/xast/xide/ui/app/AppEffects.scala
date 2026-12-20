@@ -7,6 +7,7 @@ import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEffect, AppEvent, Answer}
+import org.xast.xide.core.config.XideConfigStore
 import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.editor.EditorError
 import org.xast.xide.core.log.Log
@@ -17,6 +18,7 @@ import org.xast.xide.ui.check.Checks
 final class AppEffects(
    sessions: EditorSessions,
    recentStore: RecentWorkspacesStore,
+   configStore: XideConfigStore,
    checks: Checks,
    window: () => Option[Window],
    exit: () => Unit,
@@ -52,6 +54,12 @@ final class AppEffects(
 
       case AppEffect.SaveRecent(recent) =>
          recentStore.save(recent)
+
+      case AppEffect.WriteConfig(config) =>
+         configStore.save(config)
+
+      case AppEffect.LoadConfig =>
+         dispatch(AppEvent.ConfigLoaded(configStore.load()))
 
       case AppEffect.Check(file, trigger) =>
          checks.run(file, trigger, dispatch)

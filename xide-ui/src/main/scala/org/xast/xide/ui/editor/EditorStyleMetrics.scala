@@ -27,12 +27,11 @@ object EditorStyleMetrics:
    final val gutterRightMargin: Int = 28
    final val gutterPadding: Int = 32
    final val defaultGutterWidth: Int = 40
-   final val fontSize: Float = 22f
 
    def initial(component: Component): EditorStyleMetrics =
       val xideStyle = XideStyle.getCurrent()
       val fontColor = xideStyle.theme.editorForeground
-      val font = xideStyle.codeFont.deriveFont(fontSize)
+      val font = xideStyle.codeFont.deriveFont(xideStyle.editorFontSize)
       val fontMetrics = component.peer.getFontMetrics(font)
       val bgColor = xideStyle.theme.editorBackground.getOrElse(xideStyle.shiftAccent(0.3f))
 

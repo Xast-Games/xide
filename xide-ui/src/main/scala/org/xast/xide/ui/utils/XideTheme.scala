@@ -4,7 +4,7 @@ import java.awt.Color
 
 import com.formdev.flatlaf.intellijthemes.materialthemeuilite.FlatMTGitHubDarkIJTheme
 
-import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.config.{Setting, SettingKind, XideConfig}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
 import org.xast.xide.ui.syntax.SyntaxTheme
@@ -19,9 +19,6 @@ final case class XideTheme(
 )
 
 object XideTheme:
-
-   final val section: String = "appearance"
-   final val key: String = "theme"
 
    val sosumi: XideTheme = XideTheme(
       name             = "Sosumi",
@@ -43,8 +40,11 @@ object XideTheme:
 
    val all: List[XideTheme] = List(sosumi, frutiger)
 
+   val setting: Setting[String] =
+      Setting("appearance", "theme", "Color theme", "Colors of the window and the code", sosumi.name, SettingKind.Choice(all.map(_.name)), restart = true)
+
    def of(config: XideConfig): XideTheme =
-      config.string(section, key).fold(sosumi): name =>
-         all.find(_.name.equalsIgnoreCase(name.trim)).getOrElse:
-            Log.warn(s"Unknown theme `$name` in `config.$section.$key`, using ${sosumi.name}. Themes: ${all.map(_.name).mkString(", ")}")
-            sosumi
+      config.string(setting.section, setting.key).filter(_ => setting.stored(config).isEmpty).foreach: name =>
+         Log.warn(s"Unknown theme `$name` in `config.${setting.section}.${setting.key}`, using ${sosumi.name}. Themes: ${all.map(_.name).mkString(", ")}")
+
+      all.find(_.name == setting.read(config)).getOrElse(sosumi)

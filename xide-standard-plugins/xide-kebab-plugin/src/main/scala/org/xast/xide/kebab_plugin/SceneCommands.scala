@@ -30,16 +30,7 @@ object SceneCommands:
          check("kebab.reachability", "Show reachability", Some(Keys.plain(VK_F7)), _.isReachabilityShown())(scene => scene.showReachability(!scene.isReachabilityShown())),
          MenuEntry.Submenu("Jump limit", jumpLimits),
       )),
-      MenuEntry.Submenu("Add", List(
-         item("kebab.addBox", "Greybox box", Some(Keys.ctrl(VK_B)))(_.addGreybox(GreyboxShape.BOX)),
-         item("kebab.addSphere", "Greybox sphere", Some(Keys.ctrlShift(VK_B)))(_.addGreybox(GreyboxShape.SPHERE)),
-         item("kebab.addEmpty", "Empty")(_.addEmpty()),
-         item("kebab.addPlayerStart", "Player start")(_.addPlayerStart()),
-         MenuEntry.Separator,
-         item("kebab.addPointLight", "Point light")(_.addPointLight()),
-         item("kebab.addDirectionalLight", "Directional light")(_.addDirectionalLight()),
-         item("kebab.addSpotLight", "Spot light")(_.addSpotLight()),
-      )),
+      MenuEntry.Submenu("Add", additions),
       item("kebab.duplicate", "Duplicate", Some(Keys.ctrl(VK_D)))(_.duplicate()),
       item("kebab.editObject", "Edit selected object...", Some(Keys.ctrl(VK_E)))(_.editSelected()),
       item("kebab.openPrefab", "Open prefab", Some(Keys.ctrlAlt(VK_O)))(_.openPrefab()),
@@ -70,6 +61,17 @@ object SceneCommands:
          item("kebab.manageArchetypes", "Manage archetypes...", Some(Keys.ctrlShift(VK_A)))(_.manageArchetypes()),
          item("kebab.assetFolders", "Asset folders...")(_.editAssetFolders()),
       )),
+   )
+
+   lazy val additions: List[MenuEntry] = List(
+      item("kebab.addBox", "Greybox box", Some(Keys.ctrl(VK_B)))(_.addGreybox(GreyboxShape.BOX)),
+      item("kebab.addSphere", "Greybox sphere", Some(Keys.ctrlShift(VK_B)))(_.addGreybox(GreyboxShape.SPHERE)),
+      item("kebab.addEmpty", "Empty")(_.addEmpty()),
+      item("kebab.addPlayerStart", "Player start")(_.addPlayerStart()),
+      MenuEntry.Separator,
+      item("kebab.addPointLight", "Point light")(_.addPointLight()),
+      item("kebab.addDirectionalLight", "Directional light")(_.addDirectionalLight()),
+      item("kebab.addSpotLight", "Spot light")(_.addSpotLight()),
    )
 
    private def jumpLimits: List[MenuEntry] =

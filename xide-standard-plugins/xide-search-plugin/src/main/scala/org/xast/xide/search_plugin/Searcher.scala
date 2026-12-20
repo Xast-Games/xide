@@ -14,7 +14,6 @@ final case class FileMatches(file: Path, matches: Vector[LineMatch])
 
 object Searcher:
 
-   val maxMatches: Int = 20000
    private val maxFileSize: Long = 10L * 1024 * 1024
    private val context = 40
    private val previewLength = 240
@@ -26,6 +25,7 @@ object Searcher:
       pattern: Pattern,
       filter: FileFilter,
       open: Map[Path, String],
+      maxMatches: Int,
       cancelled: () => Boolean,
       found: FileMatches => Unit,
    ): Boolean =

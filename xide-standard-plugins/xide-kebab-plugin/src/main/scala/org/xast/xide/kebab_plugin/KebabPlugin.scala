@@ -28,14 +28,14 @@ class KebabPlugin extends XidePlugin:
          id    = ToolId("kebab-outliner"),
          title = "Outliner",
          icon  = LucideIcon.ListTree,
-         kind  = ToolKind.Panel(host => ScenePanel(host, _.outliner)),
+         kind  = ToolKind.Panel(host => ScenePanel.outliner(host)),
          order = 3,
       )),
       Contribution.Tool(SideBarTool(
          id    = ToolId("kebab-inspector"),
          title = "Inspector",
          icon  = LucideIcon.SlidersHorizontal,
-         kind  = ToolKind.Panel(host => ScenePanel(host, _.inspector)),
+         kind  = ToolKind.Panel(host => ScenePanel.inspector(host)),
          order = 4,
       )),
    )

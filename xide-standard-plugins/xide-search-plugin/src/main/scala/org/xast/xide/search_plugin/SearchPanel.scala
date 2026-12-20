@@ -1,39 +1,32 @@
 package org.xast.xide.search_plugin
 
-import java.awt.{Color, Dimension, Font, Insets}
-import javax.swing.UIManager
+import java.awt.Insets
 
-import scala.swing.{BorderPanel, Dialog, FlowPanel, GridBagPanel, Label, ScrollPane, Swing, TextField, ToggleButton, Button, AbstractButton}
+import scala.swing.{BorderPanel, Dialog, GridBagPanel, Label, Swing, TextField}
 import scala.swing.event.{ButtonClicked, Key, KeyPressed, ValueChanged}
 
 import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.utils.{LucideIcon, discard}
 import org.xast.xide.plugin.XideHost
-import org.xast.xide.ui.utils.XideStyle
+import org.xast.xide.ui.components.{PanelStyle, ToolPanel}
 
-final class SearchPanel(host: XideHost) extends BorderPanel:
+final class SearchPanel(host: XideHost) extends ToolPanel("Search"):
 
-   private val style = XideStyle.getCurrent()
-   private val tint = if style.isDarkTheme then Color(0xc5c8ce) else Color(0x3b3f45)
-   private val dim = if style.isDarkTheme then Color(0x8a8f98) else Color(0x6a6f78)
-   private val accent = Option(UIManager.getColor("Component.accentColor")).getOrElse(tint)
+   private val query = PanelStyle.field("Search")
+   private val replace = PanelStyle.field("Replace")
+   private val include = PanelStyle.field("Include, e.g. *.rs, src/**")
+   private val exclude = PanelStyle.field("Exclude, e.g. target, *.lock")
 
-   private val query = field("Search")
-   private val replace = field("Replace")
-   private val include = field("Include, e.g. *.rs, src/**")
-   private val exclude = field("Exclude, e.g. target, *.lock")
-
-   private val matchCase = toggle(LucideIcon.CaseSensitive, "Match case")
-   private val wholeWord = toggle(LucideIcon.WholeWord, "Match whole word")
-   private val regex = toggle(LucideIcon.Regex, "Use regular expression")
-   private val replacing = toggle(LucideIcon.Replace, "Replace")
-   private val filtering = toggle(LucideIcon.ListFilter, "Filter files")
-   private val replaceAll = new Button:
-      styled(this, LucideIcon.ReplaceAll, "Replace all")
+   private val matchCase = PanelStyle.toggle(LucideIcon.CaseSensitive, "Match case")
+   private val wholeWord = PanelStyle.toggle(LucideIcon.WholeWord, "Match whole word")
+   private val regex = PanelStyle.toggle(LucideIcon.Regex, "Use regular expression")
+   private val replacing = PanelStyle.toggle(LucideIcon.Replace, "Replace")
+   private val filtering = PanelStyle.toggle(LucideIcon.ListFilter, "Filter files")
+   private val replaceAll = PanelStyle.button(LucideIcon.ReplaceAll, "Replace all")
 
    private val summary = new Label(" "):
-      foreground          = dim
-      font                = style.uiFont.deriveFont(13f)
+      foreground          = PanelStyle.dim
+      font                = PanelStyle.uiFont(13f)
       horizontalAlignment = scala.swing.Alignment.Left
       border              = Swing.EmptyBorder(0, 8, 0, 0)
 
@@ -41,19 +34,14 @@ final class SearchPanel(host: XideHost) extends BorderPanel:
    private val runner = SearchRunner(host, dispatch)
    private var model = SearchModel()
 
-   query.peer.putClientProperty("JTextField.trailingComponent", buttons(matchCase, wholeWord, regex).peer)
-   replace.peer.putClientProperty("JTextField.trailingComponent", buttons(replaceAll).peer)
+   query.peer.putClientProperty("JTextField.trailingComponent", PanelStyle.buttons(matchCase, wholeWord, regex).peer)
+   replace.peer.putClientProperty("JTextField.trailingComponent", PanelStyle.buttons(replaceAll).peer)
 
-   opaque = false
-   border = Swing.EmptyBorder(16, 12, 8, 8)
-   layout(header) = BorderPanel.Position.North
-   layout(new ScrollPane(results):
-      border                   = Swing.EmptyBorder
-      opaque                   = false
-      peer.getViewport.setOpaque(false)
-      horizontalScrollBarPolicy = ScrollPane.BarPolicy.Never
-   ) = BorderPanel.Position.Center
-   minimumSize = Dimension(240, 0)
+   actions(replacing, filtering)
+   content = new BorderPanel:
+      opaque = false
+      layout(form) = BorderPanel.Position.North
+      layout(PanelStyle.scroll(results)) = BorderPanel.Position.Center
 
    listenTo(query, replace, include, exclude, matchCase, wholeWord, regex, replacing, filtering, replaceAll)
    listenTo(query.keys, include.keys, exclude.keys, replace.keys)
@@ -128,59 +116,18 @@ final class SearchPanel(host: XideHost) extends BorderPanel:
          val answer = Dialog.showConfirmation(this, question, "Replace all", Dialog.Options.OkCancel)
          if answer == Dialog.Result.Ok then dispatch(SearchEvent.ReplaceConfirmed)
 
-   private def header: GridBagPanel =
-      val title = new BorderPanel:
-         opaque        = false
-         preferredSize = Dimension(0, 28)
-         layout(new Label("SEARCH"):
-            font   = style.uiFont.deriveFont(Font.BOLD)
-            border = Swing.EmptyBorder(0, 8, 0, 0)
-         ) = BorderPanel.Position.West
-         layout(buttons(replacing, filtering)) = BorderPanel.Position.East
-
+   private def form: GridBagPanel =
       new GridBagPanel:
          opaque = false
 
-         List(title, query, replace, include, exclude, summary).zipWithIndex.foreach: (component, row) =>
+         List(query, replace, include, exclude, summary).zipWithIndex.foreach: (component, row) =>
             val constraints = Constraints()
             constraints.gridx   = 0
             constraints.gridy   = row
             constraints.weightx = 1.0
             constraints.fill    = GridBagPanel.Fill.Horizontal
-            constraints.insets  = Insets(if row == 0 then 0 else 6, 0, if row == 5 then 6 else 0, 0)
+            constraints.insets  = Insets(6, 0, if row == 4 then 6 else 0, 0)
             layout(component)   = constraints
 
    private def sync(input: TextField, text: String): Unit =
       if input.text != text then input.text = text
-
-   private def field(placeholder: String): TextField =
-      val fill = hex(style.shiftAccent(-0.3f))
-
-      new TextField:
-         font = style.uiFont.deriveFont(15f)
-         peer.setMargin(Insets(6, 8, 6, 4))
-         peer.putClientProperty("JTextField.placeholderText", placeholder)
-         peer.putClientProperty("FlatLaf.style",
-            s"arc: 12; borderWidth: 1; focusWidth: 0; innerFocusWidth: 0; borderColor: $fill; " +
-            s"focusedBorderColor: ${hex(accent)}; background: $fill")
-
-   private def buttons(contents: AbstractButton*): FlowPanel =
-      new FlowPanel(FlowPanel.Alignment.Right)(contents*):
-         opaque = false
-         hGap   = 2
-         vGap   = 0
-
-   private def toggle(lucide: LucideIcon, hint: String): ToggleButton =
-      new ToggleButton:
-         styled(this, lucide, hint)
-
-   private def styled(button: AbstractButton, lucide: LucideIcon, hint: String): Unit =
-      button.icon      = lucide.icon(16, tint)
-      button.tooltip   = hint
-      button.focusable = false
-      button.margin    = Insets(3, 3, 3, 3)
-      button.peer.putClientProperty("JButton.buttonType", "toolBarButton")
-      button.peer.putClientProperty("FlatLaf.style", "arc: 8")
-
-   private def hex(color: Color): String =
-      f"#${color.getRGB & 0xffffff}%06x"

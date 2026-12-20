@@ -55,12 +55,12 @@ class ChecksTest extends munit.FunSuite:
       val file = root.resolve("src/inner/a.txt")
 
       assertEquals(
-         checked(Checks(List(Text), XideConfig.empty), file),
+         checked(Checks(List(Text), () => XideConfig.empty), file),
          List(AppEvent.CheckFinished(ProblemOrigin("echo", root), Right(Map(file -> Vector(problem))))),
       )
 
    project.test("a failed check without output tells what it printed"): root =>
-      val checks = Checks(List(Text), config("text.command" -> ConfigValue.Texts(List("sh", "-c", "echo broken manifest >&2; exit 101"))))
+      val checks = Checks(List(Text), () => config("text.command" -> ConfigValue.Texts(List("sh", "-c", "echo broken manifest >&2; exit 101"))))
 
       assertEquals(
          checked(checks, root.resolve("src/inner/a.txt")),
@@ -68,7 +68,7 @@ class ChecksTest extends munit.FunSuite:
       )
 
    project.test("saving a marker file checks its project, other files are left alone"): root =>
-      val checks = Checks(List(Text), XideConfig.empty)
+      val checks = Checks(List(Text), () => XideConfig.empty)
 
       assertEquals(checked(checks, root.resolve("project.mark")).size, 1)
       checks.run(root.resolve("notes.md"), CheckTrigger.Saved, _ => fail("checked"))
@@ -77,10 +77,10 @@ class ChecksTest extends munit.FunSuite:
       val file = root.resolve("src/inner/a.txt")
 
       assertEquals(CheckSettings.of(config("text.enabled" -> ConfigValue.Bool(false)), Text, Echo), None)
-      assertEquals(Checks(List(Text), config("text.markers" -> ConfigValue.Texts(List("Other.toml")))).run(file, CheckTrigger.Saved, _ => fail("checked")), ())
+      assertEquals(Checks(List(Text), () => config("text.markers" -> ConfigValue.Texts(List("Other.toml")))).run(file, CheckTrigger.Saved, _ => fail("checked")), ())
 
    project.test("opening a file checks its root only once, saving checks it again"): root =>
-      val checks = Checks(List(Text), XideConfig.empty)
+      val checks = Checks(List(Text), () => XideConfig.empty)
       val file = root.resolve("src/inner/a.txt")
 
       assertEquals(checked(checks, file, CheckTrigger.Opened).size, 1)

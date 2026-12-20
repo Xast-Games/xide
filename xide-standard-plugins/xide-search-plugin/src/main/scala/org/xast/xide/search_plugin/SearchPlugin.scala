@@ -31,6 +31,7 @@ class SearchPlugin extends XidePlugin:
          keys  = Some(Keys.ctrlShift(VK_F)),
          run   = find,
       )))),
+      Contribution.Settings(SearchSettings.group),
    )
 
    private def create(host: XideHost): SearchPanel =

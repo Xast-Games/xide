@@ -38,6 +38,19 @@ final case class XideConfig(sections: Map[String, Map[String, ConfigField]]):
          .map(_.value)
          .collect { case ConfigValue.Texts(values) => values }
 
+   def updated(section: String, name: String, field: Option[ConfigField]): XideConfig =
+      val records = field.fold(this.section(section) - name)(this.section(section).updated(name, _))
+      XideConfig(if records.isEmpty then sections - section else sections.updated(section, records))
+
+   def render: String =
+      sections.toList.sortBy(_._1).map: (section, records) =>
+         val lines = records.toList.sortBy(_._1).map: (name, field) =>
+            val description = Option.when(field.description.nonEmpty)(s"description = ${XideConfig.quote(field.description)}, ")
+            s"${XideConfig.key(name)} = { ${description.getOrElse("")}value = ${XideConfig.literal(field.value)} }"
+
+         (s"[config.${XideConfig.key(section)}]" :: lines).mkString("\n")
+      .mkString("\n\n")
+
 final case class ConfigField(description: String, value: ConfigValue)
 
 enum ConfigValue:
@@ -53,6 +66,55 @@ object XideConfig:
    final val folderName: String = "Xide"
 
    val empty: XideConfig = XideConfig(Map.empty)
+
+   def merge(original: String, config: XideConfig): String =
+      val header = """^\s*\[\[?\s*("?)([^".\]]+)\1\s*[.\]].*""".r
+      val kept = List.newBuilder[String]
+      var inConfig = false
+      var at = Option.empty[Int]
+      var count = 0
+
+      original.linesIterator.foreach: line =>
+         line match
+            case header(_, table) =>
+               inConfig = table.trim == "config"
+               if inConfig && at.isEmpty then at = Some(count)
+            case _ =>
+               ()
+
+         if !inConfig then
+            kept += line
+            count += 1
+
+      val lines = kept.result()
+      val rendered = Option.when(config.sections.nonEmpty)(config.render).toList
+      val (before, after) = lines.splitAt(at.getOrElse(lines.size))
+      val trimmed = before.reverse.dropWhile(_.isBlank).reverse
+      val gap = if trimmed.isEmpty then Nil else List("")
+      val rest = after.dropWhile(_.isBlank)
+
+      (trimmed ++ gap ++ rendered ++ (if rest.isEmpty || rendered.isEmpty then Nil else List("")) ++ rest).mkString("", "\n", "\n")
+
+   private[config] def key(name: String): String =
+      if name.nonEmpty && name.forall(char => char.isLetterOrDigit && char < 128 || char == '_' || char == '-') then name else quote(name)
+
+   private[config] def quote(text: String): String =
+      val escaped = text.flatMap:
+         case '"'                 => "\\\""
+         case '\\'                => "\\\\"
+         case '\n'                => "\\n"
+         case '\t'                => "\\t"
+         case char if char < ' '  => f"\\u${char.toInt}%04x"
+         case char                => char.toString
+
+      s"\"$escaped\""
+
+   private[config] def literal(value: ConfigValue): String = value match
+      case ConfigValue.Text(text)      => quote(text)
+      case ConfigValue.Bool(flag)      => flag.toString
+      case ConfigValue.Integer(number) => number.toString
+      case ConfigValue.Real(number)    => if number.isWhole && number.abs < 1e15 then f"$number%.1f" else number.toString
+      case ConfigValue.Texts(values)   => values.map(quote).mkString("[", ", ", "]")
 
    def parse(text: String): Either[String, (XideConfig, List[String])] =
       try

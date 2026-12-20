@@ -13,9 +13,10 @@ import org.xast.xide.ui.utils.{XideStyle, XideTheme}
 object Main:
 
    def main(args: Array[String]): Unit = Swing.onEDT:
-      val config = XideConfigStore(XideDirs.config.resolve(XideConfig.fileName)).load()
+      val store = XideConfigStore(XideDirs.config.resolve(XideConfig.fileName))
+      val config = store.load()
 
-      XideStyle.setCurrent(XideStyle.defaultStyle(XideTheme.of(config)))
+      XideStyle.setCurrent(XideStyle.defaultStyle(XideTheme.of(config), XideStyle.fontSize.read(config).toFloat))
       XideWindow.setupLookAndFeel()
 
       val workspace = Workspace.fromArgs(args.toSeq)
@@ -23,4 +24,4 @@ object Main:
          Log.error("Workspace cannot contains multiple folders")
          System.exit(-1)
 
-      XideApp(workspace, PluginLoader.load(), config).start()
+      XideApp(workspace, PluginLoader.load(), store, config).start()

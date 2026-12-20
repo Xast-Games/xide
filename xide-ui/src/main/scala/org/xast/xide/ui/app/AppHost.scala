@@ -8,7 +8,7 @@ import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.{AppEvent, AppModel, ToolId}
-import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.config.{Setting, SettingsGroup, XideConfig}
 import org.xast.xide.core.diagnostic.{Problems, TextPosition}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
@@ -16,7 +16,8 @@ import org.xast.xide.plugin.{ActiveEditor, Subscription, XideHost}
 
 final class AppHost(
    frame: () => Window,
-   override val config: XideConfig,
+   override val configFile: Path,
+   declared: () => List[SettingsGroup],
    model: () => AppModel,
    sessions: EditorSessions,
    dispatch: AppEvent => Unit,
@@ -25,8 +26,19 @@ final class AppHost(
    private val workspaceListeners = mutable.ListBuffer.empty[Workspace => Unit]
    private val editorListeners = mutable.ListBuffer.empty[Option[ActiveEditor] => Unit]
    private val problemListeners = mutable.ListBuffer.empty[Problems => Unit]
+   private val configListeners = mutable.ListBuffer.empty[XideConfig => Unit]
 
    override def window: Window = frame()
+
+   override def config: XideConfig = model().config
+
+   override def onConfigChanged(listener: XideConfig => Unit): Subscription =
+      subscribe(configListeners, listener)
+
+   override def settings: List[SettingsGroup] = declared()
+
+   override def change[A](setting: Setting[A], value: Option[A]): Unit =
+      dispatch(AppEvent.SettingChanged(setting.section, setting.key, value.map(setting.field)))
 
    override def workspace: Workspace = model().workspace
 
@@ -61,6 +73,9 @@ final class AppHost(
 
       if prev.problems != next.problems then
          notify(problemListeners, next.problems)
+
+      if prev.config != next.config then
+         notify(configListeners, next.config)
 
    private def activeIn(model: AppModel): Option[ActiveEditor] =
       model.activeTab.flatMap(tab => sessions.get(tab.id).map(ActiveEditor(tab.file, _)))

@@ -12,8 +12,8 @@ object SearchFiles:
 
    private val skipped = Set(".git", "node_modules", "target", ".bloop", ".metals", ".bsp", ".gradle", ".idea")
 
-   def list(root: Path): Vector[Path] =
-      tracked(root).getOrElse(walk(root))
+   def list(root: Path, ignoreFiles: Boolean = true): Vector[Path] =
+      (if ignoreFiles then tracked(root) else None).getOrElse(walk(root))
 
    private def tracked(root: Path): Option[Vector[Path]] =
       if !insideGit(root) then None

@@ -51,7 +51,11 @@ final class SearchRunner(host: XideHost, dispatch: SearchEvent => Unit):
 
       discard(Thread.ofVirtual().name("xide-search").start: () =>
          val limited =
-            try Searcher.run(folder, SearchFiles.list(folder), pattern, files, open, () => stopped.get, found => discard(queue.add(found)))
+            try
+               val config = host.config
+               val filter = files.excluding(SearchSettings.exclude.read(config).flatMap(Globs.parse))
+               val listed = SearchFiles.list(folder, SearchSettings.ignoreFiles.read(config))
+               Searcher.run(folder, listed, pattern, filter, open, SearchSettings.maxResults.read(config).toInt, () => stopped.get, found => discard(queue.add(found)))
             catch
                case NonFatal(e) =>
                   Log.error("Search failed", e)

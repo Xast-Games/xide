@@ -6,12 +6,16 @@ import scala.swing.Window
 
 import org.xast.xide.core.Workspace
 import org.xast.xide.core.app.ToolId
-import org.xast.xide.core.config.XideConfig
+import org.xast.xide.core.config.{Setting, SettingsGroup, XideConfig}
 import org.xast.xide.core.diagnostic.{Problems, TextPosition}
 
 trait XideHost:
    def window: Window
    def config: XideConfig
+   def onConfigChanged(listener: XideConfig => Unit): Subscription
+   def configFile: Path
+   def settings: List[SettingsGroup]
+   def change[A](setting: Setting[A], value: Option[A]): Unit
    def workspace: Workspace
    def onWorkspaceChanged(listener: Workspace => Unit): Subscription
    def activeEditor: Option[ActiveEditor]
