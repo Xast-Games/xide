@@ -3,7 +3,7 @@ package org.xast.xide.ui.app
 import javax.swing.{JComponent, KeyStroke}
 import javax.swing.event.{MenuEvent, MenuListener}
 
-import scala.swing.{Action, Menu, MenuItem}
+import scala.swing.{Action, CheckMenuItem, Component, Menu, MenuItem}
 
 import org.xast.xide.plugin.{Command, MenuEntry, XideHost}
 import org.xast.xide.ui.keymap.Keymap
@@ -24,7 +24,7 @@ object CommandMenus:
       menu
 
    def item(command: Command, host: XideHost): MenuItem =
-      CommandItem(command, host)
+      if command.checked.isDefined then CheckCommandItem(command, host) else CommandItem(command, host)
 
    def plainItem(title: String)(action: => Unit): MenuItem =
       val item = new MenuItem(Action(title)(action))
@@ -54,11 +54,23 @@ object CommandMenus:
       menu
 
    private def refresh(menu: Menu): Unit =
-      menu.contents.foreach:
-         case item: CommandItem => item.enabled = Keymap.isEnabled(item.command, item.host)
-         case _                 => ()
+      menu.peer.getMenuComponents.collect { case item: JComponent => Component.wrap(item) }.foreach:
+         case item: CommandItem =>
+            item.enabled = Keymap.isEnabled(item.command, item.host)
+
+         case item: CheckCommandItem =>
+            item.enabled = Keymap.isEnabled(item.command, item.host)
+            item.selected = item.enabled && Keymap.checked(item.command, item.host)
+
+         case _ => ()
 
 private final class CommandItem(val command: Command, val host: XideHost) extends MenuItem(Action(command.title)(Keymap.run(command, host))):
 
+   font = XideStyle.getCurrent().uiFont
+   command.keys.foreach(CommandMenus.showKeys(this, _))
+
+private final class CheckCommandItem(val command: Command, val host: XideHost) extends CheckMenuItem(command.title):
+
+   action = Action(command.title)(Keymap.run(command, host))
    font = XideStyle.getCurrent().uiFont
    command.keys.foreach(CommandMenus.showKeys(this, _))

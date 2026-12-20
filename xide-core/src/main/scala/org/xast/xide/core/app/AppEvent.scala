@@ -16,7 +16,10 @@ enum AppEvent:
    case DirtyChanged(id: TabId, dirty: Boolean)
 
    case TabSelected(id: TabId)
+   case TabMoved(id: TabId, to: Int)
    case ToolClicked(id: ToolId)
+   case ToolShown(id: ToolId)
+   case BottomPanelShown(shown: Boolean)
    case CloseTab(id: TabId)
    case UnsavedAnswered(id: TabId, answer: Answer)
 

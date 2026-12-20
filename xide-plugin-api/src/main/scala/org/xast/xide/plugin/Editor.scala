@@ -4,7 +4,7 @@ import java.nio.file.Path
 
 import scala.swing.Component
 
-import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition}
+import org.xast.xide.core.diagnostic.{Diagnostic, TextPosition, TextRange}
 import org.xast.xide.core.editor.{EditorError, Intent}
 
 trait EditorProvider:
@@ -18,6 +18,13 @@ trait EditorSession extends AutoCloseable:
    def handle(intent: Intent): Either[EditorError, Unit]
    def showDiagnostics(source: String, found: Vector[Diagnostic]): Unit = ()
    def reveal(at: TextPosition): Unit = ()
+   def document: Option[TextDocument] = None
+
+trait TextDocument:
+   def content: String
+   def replace(edits: Vector[TextEdit]): Unit
+
+final case class TextEdit(range: TextRange, text: String)
 
 trait EditorHost:
    def dirtyChanged(dirty: Boolean): Unit

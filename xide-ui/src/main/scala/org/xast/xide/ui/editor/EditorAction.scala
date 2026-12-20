@@ -28,7 +28,8 @@ enum EditorAction:
    case Cut
    case RequestPaste
    case Paste(pastedText: String)
-   case Replace(line: Int, from: Int, to: Int, text: String)
+   case Replace(line: Int, from: Int, to: Int, text: String, imported: Option[(Int, String)] = None)
+   case ReplaceAll(edits: Vector[(Position, Position, String)])
    case Undo
    case Redo
 

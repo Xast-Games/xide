@@ -33,6 +33,15 @@ enum LucideIcon(val fileName: String):
    case Boxes extends LucideIcon("boxes")
    case Search extends LucideIcon("search")
    case TriangleAlert extends LucideIcon("triangle-alert")
+   case PanelBottom extends LucideIcon("panel-bottom")
+   case ChevronDown extends LucideIcon("chevron-down")
+   case ChevronRight extends LucideIcon("chevron-right")
+   case CaseSensitive extends LucideIcon("case-sensitive")
+   case WholeWord extends LucideIcon("whole-word")
+   case Regex extends LucideIcon("regex")
+   case ReplaceAll extends LucideIcon("replace-all")
+   case Replace extends LucideIcon("replace")
+   case ListFilter extends LucideIcon("list-filter")
 
    def icon(size: Int, tint: Color): FlatSVGIcon =
       val icon = LucideIcon.base(this).derive(size, size)

@@ -116,6 +116,11 @@ class EditorLogicTest extends munit.FunSuite:
    test("one undo takes back an auto-closed pair"):
       assertEquals(Doc("f|").typed("(").run(A.Undo).shown, "f|")
 
+   test("a completion with an import adds the use line, keeps the caret after the name, and undoes in one step"):
+      val doc = Doc("use a::B;\n\nfn main() { Ci| }").run(A.Replace(2, 12, 14, "Circle", Some((1, "use shapes::Circle;\n"))))
+      assertEquals(doc.shown, "use a::B;\nuse shapes::Circle;\n\nfn main() { Circle| }")
+      assertEquals(doc.run(A.Undo).shown.replace("|", ""), "use a::B;\n\nfn main() { Ci }")
+
    test("the indentation unit is read from the file"):
       assertEquals(Typing.indentUnit(List("a", "  b", "    c", "  d")), "  ")
       assertEquals(Typing.indentUnit(List("a", "    b", "        c")), "    ")

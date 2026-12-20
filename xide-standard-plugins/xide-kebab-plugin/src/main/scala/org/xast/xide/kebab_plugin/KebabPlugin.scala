@@ -10,6 +10,8 @@ import org.xast.xide.plugin.{Contribution, PluginId, SideBarTool, ToolKind, Xide
 
 class KebabPlugin extends XidePlugin:
 
+   KebabLogs.start()
+
    private val warmUp = Thread(() => prepare(), "Kebab-OpenGL")
    warmUp.setDaemon(true)
    warmUp.start()

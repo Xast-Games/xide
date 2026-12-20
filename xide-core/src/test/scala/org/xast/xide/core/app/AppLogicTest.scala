@@ -212,6 +212,20 @@ class AppLogicTest extends munit.FunSuite:
       assertEquals(run(opened._1, AppEvent.ToolClicked(files))._1.sideBar, Some(files))
       assertEquals(run(opened._1, AppEvent.ToolClicked(search))._1.sideBar, None)
       assertEquals(AppLogic.init(Workspace.Blank, RecentWorkspaces.empty, Some(files))._1.sideBar, Some(files))
+      assertEquals(run(opened._1, AppEvent.ToolShown(search))._1.sideBar, Some(search))
+      assertEquals(run(blank, AppEvent.ToolShown(files))._1.sideBar, Some(files))
+
+   test("a dragged tab moves to the place it is dropped on and stays active"):
+      val c = Path.of("/work/c.rs")
+      val model = opened(a, b, c)
+      val moved = run(model, AppEvent.TabMoved(tab(model, c).id, 0))._1
+      assertEquals(moved.tabs.map(_.file), Vector(c, a, b))
+      assertEquals(moved.active, model.active)
+      assertEquals(run(moved, AppEvent.TabMoved(tab(model, c).id, 9))._1.tabs.map(_.file), Vector(a, b, c))
+
+   test("the bottom panel is shown at start and can be hidden"):
+      assert(blank.bottomPanel)
+      assertEquals(run(blank, AppEvent.BottomPanelShown(false)), Effectful.pure(blank.copy(bottomPanel = false)))
 
    test("quit without changes"):
       val model = opened(a, b)

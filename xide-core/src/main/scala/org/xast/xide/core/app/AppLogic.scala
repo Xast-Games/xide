@@ -108,8 +108,17 @@ object AppLogic:
       case ToolClicked(id) =>
          Effectful.pure(model.copy(sideBar = Option.unless(model.sideBar.contains(id))(id)))
 
+      case ToolShown(id) =>
+         Effectful.pure(model.copy(sideBar = Some(id)))
+
       case TabSelected(id) =>
          Effectful.pure(model |> select(id))
+
+      case TabMoved(id, to) =>
+         Effectful.pure(model.moveTab(id, to))
+
+      case BottomPanelShown(shown) =>
+         Effectful.pure(model.copy(bottomPanel = shown))
 
       case CloseTab(id) =>
          model.tab(id) match

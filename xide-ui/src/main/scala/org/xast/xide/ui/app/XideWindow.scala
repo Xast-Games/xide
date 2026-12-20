@@ -14,17 +14,21 @@ final class XideWindow(
    bottomTabs: BottomTabs,
    menus: XideWindow.Menus,
    onClose: () => Unit,
+   toggleBottomPanel: () => Unit,
 ) extends Frame:
 
    private val style = XideStyle.getCurrent()
    private val borderColor = style.shiftAccent(-0.25f)
    private val sideBar = new BorderPanel
    private var sideBarWidth = XideStyle.sideBarWidth
+   private var bottomHeight = XideStyle.bottomBarHeight
 
    private val verticalSplit = new SplitPane(Orientation.Horizontal, editorArea, bottomTabs):
       resizeWeight     = 0.2
       continuousLayout = false
       border           = Swing.MatteBorder(0, 1, 0, 0, borderColor)
+
+   private val dividerSize = verticalSplit.dividerSize
 
    private val horizontalSplit = new SplitPane(Orientation.Vertical, sideBar, verticalSplit):
       resizeWeight     = 0.75
@@ -33,7 +37,11 @@ final class XideWindow(
 
    private val barMenus = List(menus.file, menus.edit, menus.view, menus.plugins, CommandMenus.menu("Help"))
 
+   private val bottomButton = XideWindow.titleButton(LucideIcon.PanelBottom, "Toggle the bottom panel (Ctrl+J)")
+   bottomButton.reactions += { case scala.swing.event.ButtonClicked(_) => toggleBottomPanel() }
+
    private val barButtons = List(
+      bottomButton,
       XideWindow.titleButton(LucideIcon.Hammer, "Build application"),
       XideWindow.titleButton(LucideIcon.Play, "Run application", XideWindow.playColor),
       XideWindow.titleButton(LucideIcon.SunMoon, "Change theme"),
@@ -65,7 +73,19 @@ final class XideWindow(
 
       Swing.onEDT:
          discard(peer.getRootPane.requestFocusInWindow())
-         verticalSplit.dividerLocation = verticalSplit.size.height - XideStyle.bottomBarHeight
+         verticalSplit.dividerLocation = verticalSplit.size.height - bottomHeight
+
+   def showBottomPanel(shown: Boolean): Unit =
+      if shown != bottomTabs.visible then
+         if !shown then
+            bottomHeight = verticalSplit.size.height - verticalSplit.dividerLocation
+
+         bottomTabs.visible        = shown
+         verticalSplit.dividerSize = if shown then dividerSize else 0
+         verticalSplit.revalidate()
+
+         if shown then
+            verticalSplit.dividerLocation = verticalSplit.size.height - bottomHeight
 
    def showSideBar(content: Option[Component]): Unit = content match
       case Some(component) =>
@@ -130,3 +150,4 @@ object XideWindow:
          margin     = insets
          background = XideStyle.darken(UIManager.getColor("TitlePane.background"), 0.1f)
          tooltip    = hint
+         focusable  = false

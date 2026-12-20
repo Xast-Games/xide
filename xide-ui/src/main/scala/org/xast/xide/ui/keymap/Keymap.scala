@@ -78,6 +78,14 @@ object Keymap:
             Log.error(s"Command `${command.id.value}` cannot tell if it is enabled", e)
             false
 
+   def checked(command: Command, host: XideHost): Boolean =
+      try
+         command.checked.exists(_(host))
+      catch
+         case NonFatal(e) =>
+            Log.error(s"Command `${command.id.value}` cannot tell if it is checked", e)
+            false
+
    def run(command: Command, host: XideHost): Unit =
       try
          command.run(host)

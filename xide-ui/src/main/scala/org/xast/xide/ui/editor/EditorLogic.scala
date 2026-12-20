@@ -218,13 +218,31 @@ object EditorLogic:
             List(Effect.TextChanged),
          )
 
-      case Replace(line, from, to, text) =>
-         val newState = state.copy(caret = state.caret.moveTo(line, to), selection = Selection(Position(line, from), Position(line, to)))
+      case Replace(line, from, to, text, imported) =>
+         val replaced = state.copy(caret = state.caret.moveTo(line, to), selection = Selection(Position(line, from), Position(line, to)))
             |> deleteSelection(pieceTable)
             |> insertText(pieceTable, metrics, text)
+
+         val newState = imported.fold(replaced): (at, lines) =>
+            pieceTable.insert(lines, toPiecePos(Position(at, 0)))
+            val caret = replaced.caret.position
+            val moved = Position(caret.line + (if at <= caret.line then lines.count(_ == '\n') else 0), caret.col)
+            replaced.copy(caret = replaced.caret.moveTo(moved.line, moved.col), selection = Selection.reset(Caret(moved)))
+
+         (newState |> ensureCaretVisible(metrics, pieceTable.lineCount), List(Effect.TextChanged))
+
+      case ReplaceAll(edits) =>
+         val sorted = edits.sortBy((start, _, _) => (start.line, start.col))
+
+         sorted.reverse.foreach: (start, end, text) =>
+            pieceTable.deleteRange(toPiecePos(start), toPiecePos(end))
+            if text.nonEmpty then pieceTable.insert(text, toPiecePos(start))
+
+         val caret = sorted.headOption.fold(state.caret.position)((start, _, text) => endOf(start, text))
+         val newState = state.copy(caret = state.caret.moveTo(caret.line, caret.col), selection = Selection.reset(Caret(caret)))
             |> ensureCaretVisible(metrics, pieceTable.lineCount)
 
-         (newState, List(Effect.TextChanged))
+         changing(pieceTable)(newState)
 
       case MousePressed(x, y, shift, clicks) =>
          if scrollbarVisible(metrics, pieceTable.lineCount) && isOverScrollbar(metrics, x) then

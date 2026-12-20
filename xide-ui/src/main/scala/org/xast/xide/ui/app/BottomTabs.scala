@@ -1,19 +1,32 @@
 package org.xast.xide.ui.app
 
-import scala.swing.{Component, Label, Swing, TabbedPane}
+import java.awt.{Color, Insets}
+
+import scala.swing.{Button, Component, FlowPanel, Label, Swing, TabbedPane}
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.log.Log
-import org.xast.xide.core.utils.discard
+import org.xast.xide.core.utils.{LucideIcon, discard}
 import org.xast.xide.plugin.{BottomTab, XideHost}
 import org.xast.xide.ui.utils.XideStyle
 
-final class BottomTabs extends TabbedPane:
+final class BottomTabs(hide: () => Unit) extends TabbedPane:
 
    private val style = XideStyle.getCurrent()
 
+   private val hideButton = new Button(""):
+      icon        = LucideIcon.X.icon(16, if style.isDarkTheme then Color.LIGHT_GRAY else Color.DARK_GRAY)
+      tooltip     = "Hide the panel (Ctrl+J)"
+      margin      = Insets(4, 4, 4, 4)
+      focusable   = false
+      reactions += { case scala.swing.event.ButtonClicked(_) => hide() }
+
    font = style.uiFont
    border = Swing.MatteBorder(1, 0, 0, 0, style.shiftAccent(-0.25f))
+   peer.putClientProperty("JTabbedPane.trailingComponent", new FlowPanel(FlowPanel.Alignment.Right)(hideButton):
+      opaque = false
+      vGap = 0
+   .peer)
 
    def open(tabs: List[BottomTab], host: XideHost): Unit =
       tabs.foreach: tab =>

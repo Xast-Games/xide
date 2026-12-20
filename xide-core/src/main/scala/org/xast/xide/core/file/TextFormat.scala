@@ -12,8 +12,14 @@ final case class TextFormat(
 object TextFormat:
 
    def detect(original: String): TextFormat =
-      val newlines = original.count(_ == '\n')
-      val crlfs = original.sliding(2).count(_ == "\r\n")
+      var newlines = 0
+      var crlfs = 0
+      var index = original.indexOf('\n')
+
+      while index >= 0 do
+         newlines += 1
+         if index > 0 && original.charAt(index - 1) == '\r' then crlfs += 1
+         index = original.indexOf('\n', index + 1)
 
       TextFormat(
          crlf         = crlfs * 2 > newlines,

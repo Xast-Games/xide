@@ -19,6 +19,7 @@ final case class Command(
    scope: Scope = Scope.Global,
    enabled: XideHost => Boolean = _ => true,
    run: XideHost => Unit,
+   checked: Option[XideHost => Boolean] = None,
 )
 
 final case class CommandId(value: String)

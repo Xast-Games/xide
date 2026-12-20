@@ -307,7 +307,7 @@ class EditorComponent(
          refineCompletion()
          if completion.visible then completeDelay.restart()
 
-      case EditorAction.BlinkCaret | EditorAction.MouseMoved(_, _) | EditorAction.MouseExited | EditorAction.Replace(_, _, _, _) => ()
+      case EditorAction.BlinkCaret | EditorAction.MouseMoved(_, _) | EditorAction.MouseExited | EditorAction.Replace(_, _, _, _, _) => ()
 
       case _ => closeCompletion()
 
@@ -359,7 +359,8 @@ class EditorComponent(
       offered.foreach: found =>
          val position = model.state.caret.position
          closeCompletion()
-         dispatch(EditorAction.Replace(found.start.line, found.start.column, position.col, item.name))
+         val imported = item.imports.flatMap(found.importing(_, item.name, item.kind))
+         dispatch(EditorAction.Replace(found.start.line, found.start.column, position.col, item.name, imported.map(edit => (edit.range.start.line, edit.text))))
          requestFocus()
 
    private def closeCompletion(): Unit =

@@ -14,6 +14,7 @@ final case class AppModel(
    pending: Map[TabId, Path] = Map.empty,
    closing: Option[Closing] = None,
    sideBar: Option[ToolId] = None,
+   bottomPanel: Boolean = true,
    problems: Problems = Problems.empty,
    nextId: Long = 0,
 ):
@@ -38,6 +39,11 @@ final case class AppModel(
 
    def mapClosing(f: Option[Closing] => Option[Closing]): AppModel =
       copy(closing = f(closing))
+
+   def moveTab(id: TabId, to: Int): AppModel =
+      tabs.find(_.id == id).fold(this): tab =>
+         val rest = tabs.filterNot(_.id == id)
+         copy(tabs = rest.patch(to.max(0).min(rest.size), Seq(tab), 0))
 
    def mapTab(id: TabId)(f: Tab => Tab): AppModel =
       copy(tabs = tabs.map(tab => if tab.id == id then f(tab) else tab))

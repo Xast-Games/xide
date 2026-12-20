@@ -11,10 +11,10 @@ import scala.util.matching.Regex
 
 import com.fasterxml.jackson.databind.ObjectMapper
 
-import org.xast.xide.core.diagnostic.TextPosition
+import org.xast.xide.core.diagnostic.{TextPosition, TextRange}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
-import org.xast.xide.plugin.{Declarations, Module, Symbols, Target}
+import org.xast.xide.plugin.{Declarations, Module, Symbols, Target, TextEdit}
 
 object RustSymbols extends Symbols:
 
@@ -56,22 +56,37 @@ object RustSymbols extends Symbols:
          Module(segments.lastOption.getOrElse(name), canonical(name) :: segments)
 
    override def hidden(file: Path): Boolean =
-      crateOf(file.getParent).exists: (dir, _) =>
+      firstPrivate(file, exported).isDefined
+
+   private def importPath(from: Path, definedIn: Path, name: String, kind: String): List[String] =
+      module(definedIn).fold(Nil): found =>
+         val inner = if kind == "module" then found.path.init else found.path
+         val own = crateOf(from.getParent).map(_._1) == crateOf(definedIn.getParent).map(_._1)
+
+         if kind == "macro" && !own then List(inner.head, name)
+         else if own then inner :+ name
+         else firstPrivate(definedIn, publicModule).fold(inner :+ name)(index => inner.take(index + 1) :+ name)
+
+   private def firstPrivate(file: Path, public: (Path, String) => Boolean): Option[Int] =
+      crateOf(file.getParent).flatMap: (dir, _) =>
          val src = dir.resolve("src")
 
-         file.startsWith(src) && {
+         Option.when(file.startsWith(src)):
             val parts = src.relativize(file).iterator.asScala.map(_.toString).toList
             val stem = parts.last.stripSuffix(".rs")
             val names = parts.init ++ (if stem == "mod" || parts.size == 1 && (stem == "lib" || stem == "main") then Nil else List(stem))
 
-            names.indices.exists: i =>
+            names.indices.find: i =>
                val parent = names.take(i).foldLeft(src)(_.resolve(_))
                val declaring =
                   if i == 0 then List(src.resolve("lib.rs"), src.resolve("main.rs"))
                   else List(parent.resolveSibling(s"${names(i - 1)}.rs"), parent.resolve("mod.rs"))
 
-               declaring.find(Files.isRegularFile(_)).exists(declarer => !exported(declarer, names(i)))
-         }
+               declaring.find(Files.isRegularFile(_)).exists(declarer => !public(declarer, names(i)))
+         .flatten
+
+   private def publicModule(declarer: Path, name: String): Boolean =
+      modulesOf.getOrElseUpdate(declarer, publicModules.findAllMatchIn(Try(Files.readString(declarer)).getOrElse("")).map(_.group(1)).toSet).contains(name)
 
    private def exported(declarer: Path, name: String): Boolean =
       exports.getOrElseUpdate(declarer, {
@@ -203,19 +218,69 @@ object RustSymbols extends Symbols:
             case None if imports.exists(_.positions.contains(offset)) => Target.Inside(scope(text, "", at, module))
             case None => Target.Names(imports.map(_.name).filterNot(ignored))
 
+   override def importing(text: String, from: Path, definedIn: Path, name: String, kind: String): Option[TextEdit] =
+      val path = importPath(from, definedIn, name, kind)
+      val needless =
+         path.size < 2 || Imports.of(text).exists(_.name == name) || defines(text, name) ||
+         Prelude.modules.get(name).contains(path.init) || path.head == "std" && kind == "macro"
+
+      Option.unless(needless):
+         val written = crateOf(from.getParent) match
+            case Some((dir, crate)) if path.head == crate && sameCrate(dir, from, path.tail) => "crate" :: path.tail
+            case _                                                                     => path
+
+         val (line, gap) = importLine(text)
+         val at = TextPosition(line, 0)
+         TextEdit(TextRange(at, at), s"${gap._1}use ${written.mkString("::")};\n${gap._2}")
+
    private val decorative = """(?m)^([ \t]*#!?\[[^\n]*\][ \t]*\n)?([ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?macro[ \t]+)(\w+)[ \t]*\([^)\n]*\)""".r
    private val unsupported = """\[const\]|~const\b|\bconst(?=\s+impl\b)|\bconst(?=\s+[\w:]+(?:<[^{;]*?>)?\s+for\b)""".r
    private val declaring = """\b(?:fn|struct|enum|union|trait|type|mod|let|const|static|macro_rules!)\s+(?:mut\s+)?$""".r
    private val qualified = """((?:\w+::)+)\s*$""".r
    private val attribute = """.*#!?\[\s*(?:derive\s*\(\s*(?:[\w:]+\s*,\s*)*)?""".r
    private val ignored = Set("crate", "self", "super", "as", "pub", "use")
+   private val topUse = """^(?:pub(?:\([^)]*\))?\s+)?use\s.*""".r
    private val mapper = ObjectMapper()
    private val crates = TrieMap.empty[Path, Option[(Path, String)]]
    private val exports = TrieMap.empty[Path, Set[String]]
+   private val modulesOf = TrieMap.empty[Path, Set[String]]
    private val publicModules = """\bpub\s+mod\s+(\w+)""".r
    private val publicUses = """\bpub\s+use\s+([^;]+);""".r
    private val library = """(?ms)^\[lib\][^\[]*?^name\s*=\s*"([^"]+)"""".r
    private val packaged = """(?ms)^\[package\][^\[]*?^name\s*=\s*"([^"]+)"""".r
+
+   private def sameCrate(dir: Path, from: Path, inner: List[String]): Boolean =
+      val src = dir.resolve("src")
+      val lib = Try(Files.readString(src.resolve("lib.rs"))).toOption
+      val main = Try(Files.readString(src.resolve("main.rs"))).toOption
+
+      def inLibrary(top: String): Boolean =
+         lib.exists(text => declared(text, top) || defines(text, top))
+
+      val binary =
+         if !from.startsWith(src) then true
+         else if from == src.resolve("main.rs") || from.startsWith(src.resolve("bin")) then lib.isDefined
+         else
+            val top = src.relativize(from).iterator.asScala.next().toString.stripSuffix(".rs")
+            !inLibrary(top) && main.exists(declared(_, top))
+
+      !binary || lib.isEmpty || !inner.headOption.exists(inLibrary)
+
+   private def importLine(text: String): (Int, (String, String)) =
+      val lines = text.split("\n", -1).toVector
+      val uses = lines.indices.filter(index => topUse.matches(lines(index)))
+
+      uses.lastOption match
+         case Some(last) =>
+            val end = lines.indices.drop(last).find(index => lines(index).contains(';')).getOrElse(last)
+            if end + 1 < lines.size then (end + 1, ("", "")) else (uses.head, ("", ""))
+
+         case None =>
+            val start = lines.indexWhere(line => !(line.isBlank || line.startsWith("//!") || line.startsWith("#![")))
+            val at = if start < 0 then lines.size - 1 else start
+            val before = if at > 0 && !lines(at - 1).isBlank then "\n" else ""
+            val after = if lines.lift(at).exists(!_.isBlank) then "\n" else ""
+            (at, (before, after))
 
    private def canonical(name: String): String =
       if name == "core" || name == "alloc" then "std" else name

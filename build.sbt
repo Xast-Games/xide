@@ -90,7 +90,7 @@ lazy val rustFilePlugin   = plugin("rust-file")
       TreeSitter.grammar("rust", TreeSitter.rust.value, (Compile / resourceManaged).value, streams.value.log)
     }.taskValue,
   )
-lazy val searchPlugin     = plugin("search")
+lazy val searchPlugin     = plugin("search").settings(libraryDependencies += munit)
 lazy val settingsPlugin   = plugin("settings")
 
 lazy val terminalPlugin = plugin("terminal")

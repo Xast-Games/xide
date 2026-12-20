@@ -7,7 +7,7 @@ import scala.swing.Window
 import scala.util.control.NonFatal
 
 import org.xast.xide.core.Workspace
-import org.xast.xide.core.app.{AppEvent, AppModel}
+import org.xast.xide.core.app.{AppEvent, AppModel, ToolId}
 import org.xast.xide.core.config.XideConfig
 import org.xast.xide.core.diagnostic.{Problems, TextPosition}
 import org.xast.xide.core.log.Log
@@ -35,6 +35,9 @@ final class AppHost(
 
    override def activeEditor: Option[ActiveEditor] = activeIn(model())
 
+   override def openEditors: List[ActiveEditor] =
+      model().tabs.toList.flatMap(tab => sessions.get(tab.id).map(ActiveEditor(tab.file, _)))
+
    override def onActiveEditorChanged(listener: Option[ActiveEditor] => Unit): Subscription =
       subscribe(editorListeners, listener)
 
@@ -45,6 +48,9 @@ final class AppHost(
 
    override def openFile(file: Path, at: Option[TextPosition]): Unit =
       dispatch(AppEvent.OpenFile(Workspace.normalize(file), at))
+
+   override def showTool(id: ToolId): Unit =
+      dispatch(AppEvent.ToolShown(id))
 
    def render(prev: AppModel, next: AppModel): Unit =
       if prev.workspace != next.workspace then

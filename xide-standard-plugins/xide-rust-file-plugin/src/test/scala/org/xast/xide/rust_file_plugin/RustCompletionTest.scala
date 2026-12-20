@@ -142,3 +142,32 @@ class RustCompletionTest extends munit.FunSuite:
       assert(!names(complete(fixture, "fn main() { slee| }\n")).contains("sleep"))
       assert(names(complete(fixture, "use std::thread::sleep;\nfn main() { slee| }\n")).contains("sleep"))
       assert(names(complete(fixture, "fn main() { HashM| }\n")).contains("HashMap"))
+
+   project.test("a name from another module comes with its import, written from the crate it is used in"): fixture =>
+      val (root, _) = fixture
+      val shapes = root.resolve("src/geometry/shapes.rs")
+      assertEquals(complete(fixture, "fn main() { Circ| }\n").find(_.name == "Circle").flatMap(_.imports), Some(shapes))
+      assertEquals(complete(fixture, main.replace("MARK", "Circ|")).find(_.name == "Circle").flatMap(_.imports), None)
+
+      def added(text: String, file: String) = RustSymbols.importing(text, root.resolve(file), shapes, "Circle", "class").map(edit => (edit.range.start.line, edit.text))
+
+      assertEquals(added("use std::fmt;\n\nfn main() {}\n", "src/main.rs"), Some((1, "use demo::geometry::shapes::Circle;\n")))
+      assertEquals(added("//! Geometry.\nfn f() {}\n", "src/geometry/mod.rs"), Some((1, "\nuse crate::geometry::shapes::Circle;\n\n")))
+      assertEquals(added("use demo::geometry::shapes::Circle;\n", "src/main.rs"), None)
+
+   project.test("a name from a private module of another crate is imported from where the module is declared"): fixture =>
+      val (root, _) = fixture
+      val other = root.resolve("other")
+      Files.createDirectories(other.resolve("src/inner"))
+      Files.writeString(other.resolve("Cargo.toml"), "[package]\nname = \"other\"\n")
+      Files.writeString(other.resolve("src/lib.rs"), "pub mod open;\nmod inner;\npub use inner::*;\n")
+      Files.writeString(other.resolve("src/open.rs"), "pub struct Door;\n")
+      Files.writeString(other.resolve("src/inner/mod.rs"), "mod deep;\npub use deep::*;\n")
+      Files.writeString(other.resolve("src/inner/deep.rs"), "pub struct Vault;\n")
+
+      def path(file: String, name: String, kind: String = "class") =
+         RustSymbols.importing("", root.resolve("src/main.rs"), other.resolve(file), name, kind).map(_.text.trim)
+
+      assertEquals(path("src/open.rs", "Door"), Some("use other::open::Door;"))
+      assertEquals(path("src/inner/deep.rs", "Vault"), Some("use other::Vault;"))
+      assertEquals(path("src/inner/deep.rs", "hidden_macro", "macro"), Some("use other::hidden_macro;"))

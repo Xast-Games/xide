@@ -54,7 +54,7 @@ final class XideApp(
 
    private val tabs = EditorTabs(sessions, dispatch)
    private val files = FileMenu(commands, keymap, host, dispatch)
-   private val bottomTabs = BottomTabs()
+   private val bottomTabs = BottomTabs(() => dispatch(AppEvent.BottomPanelShown(false)))
 
    private val window: XideWindow = XideWindow(
       editorArea = tabs,
@@ -63,10 +63,11 @@ final class XideApp(
       menus      = XideWindow.Menus(
          file    = files.menu,
          edit    = CommandMenus.fill(CommandMenus.menu("Edit"), commands.editMenu, keymap, host),
-         view    = CommandMenus.fill(CommandMenus.menu("View"), List(MenuEntry.Item(frameTime.command)), keymap, host),
+         view    = CommandMenus.fill(CommandMenus.menu("View"), List(MenuEntry.Item(commands.toggleBottomPanel), MenuEntry.Separator, MenuEntry.Item(frameTime.command)), keymap, host),
          plugins = PluginsMenu.build(plugins, keymap, host),
       ),
       onClose    = () => dispatch(AppEvent.QuitRequested),
+      toggleBottomPanel = () => Keymap.run(commands.toggleBottomPanel, host),
    )
 
    private val effects = AppEffects(sessions, recentStore, Checks(languages, config, navigator.isLibrary), () => Some(window), () => System.exit(0))
@@ -106,6 +107,9 @@ final class XideApp(
 
       if prev.sideBar != next.sideBar then
          showSideBar(next)
+
+      if prev.bottomPanel != next.bottomPanel then
+         window.showBottomPanel(next.bottomPanel)
 
       if prev.recent != next.recent then
          files.showRecent(next.recent)

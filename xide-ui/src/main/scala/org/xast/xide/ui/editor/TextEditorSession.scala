@@ -11,7 +11,7 @@ import org.xast.xide.core.editor.{EditorError, Intent}
 import org.xast.xide.core.file.{TextFile, TextFormat}
 import org.xast.xide.core.log.Log
 import org.xast.xide.core.utils.discard
-import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession, LanguageSupport}
+import org.xast.xide.plugin.{Claim, EditorHost, EditorProvider, EditorSession, LanguageSupport, TextDocument, TextEdit}
 import org.xast.xide.ui.navigation.{Definition, Found, Navigator}
 import org.xast.xide.ui.syntax.{SyntaxDocument, SyntaxLanguage}
 import org.xast.xide.ui.utils.XideStyle
@@ -71,6 +71,15 @@ final class TextEditorSession private (
 
    override def reveal(at: TextPosition): Unit =
       editor.reveal(at)
+
+   override val document: Option[TextDocument] = Some(new TextDocument:
+      override def content: String = editor.getContent
+
+      override def replace(edits: Vector[TextEdit]): Unit =
+         editor.dispatch(EditorAction.ReplaceAll(edits.map: edit =>
+            (Position(edit.range.start.line, edit.range.start.column), Position(edit.range.end.line, edit.range.end.column), edit.text)
+         ))
+   )
 
    override def close(): Unit =
       activity.stop()

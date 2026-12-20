@@ -9,7 +9,7 @@ import io.github.treesitter.jtreesitter.{Parser, Tree}
 
 import org.xast.xide.core.diagnostic.TextPosition
 import org.xast.xide.core.log.Log
-import org.xast.xide.plugin.{Declaration, Declarations, Target}
+import org.xast.xide.plugin.{Declaration, Declarations, Target, TextEdit}
 
 final class Completer(tree: SymbolTree, index: Option[SymbolIndex], file: Path):
 
@@ -19,13 +19,18 @@ final class Completer(tree: SymbolTree, index: Option[SymbolIndex], file: Path):
       val prefix = text.substring(lineStart, offset).reverseIterator.takeWhile(Character.isJavaIdentifierPart).mkString.reverse
       val start = TextPosition(at.line, at.column - prefix.length)
       val empty = Completions(start, prefix, Vector.empty)
+      val importing = (definedIn: Path, name: String, kind: String) =>
+         try tree.symbols.importing(text, file, definedIn, name, kind)
+         catch case NonFatal(e) =>
+            Log.warn(s"Cannot add an import to `$file`: $e")
+            None
 
       if prefix.headOption.exists(_.isDigit) then empty
       else
          val probe = if prefix.isEmpty then text.substring(0, offset) + Completer.placeholder + text.substring(offset) else text
 
          Using.resource(Parser(tree.language)): parser =>
-            tree.parse(parser, probe)(parsed => Completions(start, prefix, items(parsed, probe, start, offset - prefix.length, prefix, at)))
+            tree.parse(parser, probe)(parsed => Completions(start, prefix, items(parsed, probe, start, offset - prefix.length, prefix, at), importing))
          .getOrElse(empty)
 
    private def items(parsed: Tree, text: String, start: TextPosition, startOffset: Int, prefix: String, at: TextPosition): Vector[Completion] =
@@ -78,7 +83,7 @@ final class Completer(tree: SymbolTree, index: Option[SymbolIndex], file: Path):
                tree.symbols.keywords.map(Candidate(_, "keyword", "", 4)) ++
                global
                   .filter(definition => definition.container.isEmpty && (!definition.library || imported.contains(definition.name) || Completer.importable(definition.kind)))
-                  .map(definition => candidate(definition, tierOf(definition, imported), where = true))
+                  .map(definition => candidate(definition, tierOf(definition, imported), where = true, imports = importPath(definition, imported, module)))
 
          Completer.rank(prefix, candidates, byName = target.isInstanceOf[Target.Members])
 
@@ -96,12 +101,16 @@ final class Completer(tree: SymbolTree, index: Option[SymbolIndex], file: Path):
       else if tree.reachable(definition, file) then 5
       else 6
 
-   private def candidate(definition: Definition, tier: Int, where: Boolean): Candidate =
+   private def importPath(definition: Definition, imported: List[String], module: List[String]): Option[Path] =
+      val scope = tree.scopeOf(definition)
+      Option.unless(definition.file == file || imported.contains(definition.name) || scope.isEmpty || scope == module)(definition.file)
+
+   private def candidate(definition: Definition, tier: Int, where: Boolean, imports: Option[Path] = None): Candidate =
       val signature = definition.signature.map(found => if Completer.typed(definition.kind) then found else s"→ $found")
       val place = Option.when(where)(definition.container.getOrElse(tree.scopeOf(definition).mkString("::"))).filter(_.nonEmpty)
       val kind = if definition.kind == "file" then "module" else definition.kind
 
-      Candidate(definition.name, kind, (signature.toList ++ place.toList).mkString("   "), tier)
+      Candidate(definition.name, kind, (signature.toList ++ place.toList).mkString("   "), tier, imports)
 
    private def declarations(own: Vector[Definition]): Declarations =
       index match
@@ -143,10 +152,15 @@ object Completer:
          .toVector
          .sortBy(candidate => (-score(prefix, candidate.name), candidate.tier, candidate.name.startsWith("_"), candidate.name.toLowerCase, candidate.name))
          .take(shown)
-         .map(candidate => Completion(candidate.name, candidate.kind, candidate.detail))
+         .map(candidate => Completion(candidate.name, candidate.kind, candidate.detail, candidate.imports))
 
-final case class Completions(start: TextPosition, prefix: String, items: Vector[Completion])
+final case class Completions(
+   start: TextPosition,
+   prefix: String,
+   items: Vector[Completion],
+   importing: (Path, String, String) => Option[TextEdit] = (_, _, _) => None,
+)
 
-final case class Completion(name: String, kind: String, detail: String)
+final case class Completion(name: String, kind: String, detail: String, imports: Option[Path] = None)
 
-private final case class Candidate(name: String, kind: String, detail: String, tier: Int)
+private final case class Candidate(name: String, kind: String, detail: String, tier: Int, imports: Option[Path] = None)

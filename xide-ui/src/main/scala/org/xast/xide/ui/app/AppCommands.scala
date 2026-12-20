@@ -150,8 +150,16 @@ final class AppCommands(
       run     = _ => dispatch(AppEvent.IntentRequested(Intent.Complete)),
    )
 
+   val toggleBottomPanel: Command = Command(
+      id      = CommandId("xide.toggleBottomPanel"),
+      title   = "Bottom panel",
+      keys    = Some(Keys.ctrl(VK_J)),
+      checked = Some(_ => model().bottomPanel),
+      run     = _ => dispatch(AppEvent.BottomPanelShown(!model().bottomPanel)),
+   )
+
    val all: List[Command] = List(
-      newFile, openFile, openFolder, openLatest, save, saveAll, exit,
+      newFile, openFile, openFolder, openLatest, save, saveAll, exit, toggleBottomPanel,
       undo, redo, cut, copy, paste, delete, selectAll, goToDefinition, complete,
    )
 

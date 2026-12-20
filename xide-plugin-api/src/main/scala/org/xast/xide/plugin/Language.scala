@@ -43,6 +43,7 @@ trait Symbols:
    def expected(text: String, at: TextPosition): Option[String] = None
    def normalize(text: String): String = text
    def keywords: List[String] = Nil
+   def importing(text: String, from: Path, definedIn: Path, name: String, kind: String): Option[TextEdit] = None
    def completion(text: String, at: TextPosition, module: List[String], declarations: Declarations): Target
 
 final case class Module(name: String, path: List[String])

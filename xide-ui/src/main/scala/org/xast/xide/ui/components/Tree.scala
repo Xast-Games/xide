@@ -7,14 +7,27 @@ import javax.swing.plaf.TreeUI
 import javax.swing.tree.{TreeCellRenderer, TreeModel, TreePath}
 
 import scala.collection.mutable
+import scala.jdk.CollectionConverters.*
 import scala.swing.Component
 import scala.swing.event.ComponentEvent
 
 class Tree[A <: AnyRef](val model: Tree.Model[A]) extends Component:
 
-   override lazy val peer: JTree = new JTree(Tree.ModelAdapter(model)) with SuperMixin
+   private lazy val adapter = Tree.ModelAdapter(model)
+
+   override lazy val peer: JTree = new JTree(adapter) with SuperMixin
 
    private var cellRenderer: Option[Tree.Renderer[A]] = None
+
+   model.onChanged: node =>
+      val path = adapter.pathTo(node)
+      val expanded = Option(peer.getExpandedDescendants(path)).fold(List.empty[TreePath])(_.asScala.toList)
+      val selected = Option(peer.getSelectionPaths).fold(List.empty[TreePath])(_.toList)
+
+      adapter.structureChanged(path)
+
+      expanded.filter(exists).foreach(peer.expandPath)
+      peer.setSelectionPaths(selected.filter(exists).toArray)
 
    peer.addTreeExpansionListener(new TreeExpansionListener:
       override def treeExpanded(e: TreeExpansionEvent): Unit =
@@ -47,6 +60,11 @@ class Tree[A <: AnyRef](val model: Tree.Model[A]) extends Component:
    private def nodeOf(path: TreePath): Option[A] =
       Option(path).map(_.getLastPathComponent.asInstanceOf[A])
 
+   private def exists(path: TreePath): Boolean =
+      path.getPath.toList.map(_.asInstanceOf[A]).sliding(2).forall:
+         case List(parent, child) => model.children(parent).exists(_ eq child)
+         case _                   => true
+
 object Tree:
 
    trait Model[A]:
@@ -73,8 +91,11 @@ object Tree:
 
       private val listeners = mutable.ListBuffer.empty[TreeModelListener]
 
-      model.onChanged: node =>
-         val event = TreeModelEvent(this, pathOf(node).toArray[AnyRef])
+      def pathTo(node: A): TreePath =
+         TreePath(pathOf(node).toArray[AnyRef])
+
+      def structureChanged(path: TreePath): Unit =
+         val event = TreeModelEvent(this, path)
          listeners.foreach(_.treeStructureChanged(event))
 
       override def getRoot: AnyRef = model.root
